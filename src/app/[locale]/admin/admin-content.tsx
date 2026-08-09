@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { setSessionUser } from '@/lib/session'
 import type { AuthUser } from '@/lib/auth'
 import type { ApplicationLead, ContactLead } from '@/lib/leads'
+import type { SubmittedReview } from '@/lib/reviewStore'
 
-type TabKey = 'applications' | 'messages' | 'users'
+type TabKey = 'applications' | 'messages' | 'users' | 'reviews'
 
 function formatDate(iso: string) {
   try {
@@ -30,6 +31,45 @@ export default function AdminContent({
   const router = useRouter()
   const [tab, setTab] = useState<TabKey>('applications')
   const [loggingOut, setLoggingOut] = useState(false)
+  const [reviews, setReviews] = useState<SubmittedReview[]>([])
+  const [busyId, setBusyId] = useState('')
+
+  useEffect(() => {
+    fetch('/api/reviews')
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.reviews)) setReviews(data.reviews)
+      })
+      .catch(() => {})
+  }, [])
+
+  const moderate = async (id: string, action: 'approve' | 'reject') => {
+    setBusyId(id)
+    try {
+      await fetch('/api/reviews', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action }),
+      })
+      setReviews((prev) => prev.filter((r) => r.id !== id))
+    } catch {
+      // ignore
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  const removeReview = async (id: string) => {
+    setBusyId(id)
+    try {
+      await fetch(`/api/reviews?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      setReviews((prev) => prev.filter((r) => r.id !== id))
+    } catch {
+      // ignore
+    } finally {
+      setBusyId('')
+    }
+  }
 
   const logout = async () => {
     if (loggingOut) return
@@ -47,6 +87,7 @@ export default function AdminContent({
     { key: 'applications', label: 'Applications', icon: 'edit_note', count: applications.length },
     { key: 'messages', label: 'Messages', icon: 'mail', count: messages.length },
     { key: 'users', label: 'Users', icon: 'group', count: users.length },
+    { key: 'reviews', label: 'Reviews', icon: 'reviews', count: reviews.length },
   ]
 
   return (
@@ -189,8 +230,81 @@ export default function AdminContent({
             ))}
           </div>
         )}
+
+        {/* ===== Reviews ===== */}
+        {tab === 'reviews' && (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-on-surface-variant">
+                {reviews.length} review{reviews.length === 1 ? '' : 's'} awaiting moderation.
+              </p>
+              <LinkAdmin href="/admin/scholarships" label="Manage scholarships" />
+            </div>
+            {reviews.length === 0 ? (
+              <EmptyState icon="reviews" text="No reviews to moderate." />
+            ) : (
+              reviews.map((r) => (
+                <div key={r.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold text-on-surface">{r.author}</p>
+                        <span className="flex items-center gap-0.5 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
+                          <span className="material-symbols-outlined text-[12px]">star</span>
+                          {r.rating.toFixed(1)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-on-surface-variant">{r.universityId} · {r.role}</p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                      r.moderated ? 'bg-secondary-container text-on-secondary-fixed' : 'bg-accent/15 text-primary'
+                    }`}>
+                      {r.moderated ? 'Published' : 'Pending'}
+                    </span>
+                  </div>
+                  <p className="mt-3 rounded-xl bg-surface-variant/50 px-3.5 py-3 text-xs leading-relaxed text-on-surface-variant">{r.text}</p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => moderate(r.id, 'approve')}
+                      disabled={busyId === r.id}
+                      className="flex items-center gap-1 rounded-xl bg-secondary-container px-3.5 py-2 text-xs font-bold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">check</span>
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => moderate(r.id, 'reject')}
+                      disabled={busyId === r.id}
+                      className="flex items-center gap-1 rounded-xl bg-surface-variant px-3.5 py-2 text-xs font-semibold text-on-surface-variant transition-all hover:bg-error/10 hover:text-error active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">block</span>
+                      Reject
+                    </button>
+                    <button
+                      onClick={() => removeReview(r.id)}
+                      disabled={busyId === r.id}
+                      className="ml-auto flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold text-error transition-all hover:bg-error/10 active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">delete</span>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </main>
     </div>
+  )
+}
+
+function LinkAdmin({ href, label }: { href: string; label: string }) {
+  return (
+    <a href={href} className="inline-flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-container">
+      {label}
+      <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+    </a>
   )
 }
 

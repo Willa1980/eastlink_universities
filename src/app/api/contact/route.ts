@@ -1,30 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
-const STORAGE_DIR = join(process.cwd(), 'storage')
-const FILE = join(STORAGE_DIR, 'contact.json')
-
-interface ContactMessage {
-  id: string
-  name: string
-  email: string
-  subject: string
-  message: string
-  createdAt: string
-}
-
-async function appendMessage(record: ContactMessage) {
-  await mkdir(STORAGE_DIR, { recursive: true })
-  let existing: ContactMessage[] = []
-  try {
-    existing = JSON.parse(await readFile(FILE, 'utf8'))
-  } catch {
-    existing = []
-  }
-  existing.push(record)
-  await writeFile(FILE, JSON.stringify(existing, null, 2), 'utf8')
-}
+import { addContactMessage } from '@/lib/leads'
+import { logger } from '@/lib/logger'
+import { sendNotification } from '@/lib/notify'
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,7 +18,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
 
-    const record: ContactMessage = {
+    const record = {
       id: `c-${Date.now()}`,
       name,
       email,
@@ -49,9 +26,17 @@ export async function POST(req: NextRequest) {
       message,
       createdAt: new Date().toISOString(),
     }
-    await appendMessage(record)
+    await addContactMessage(record)
+    await sendNotification({
+      channel: 'email',
+      to: email,
+      subject: 'We received your message — EastLink',
+      body: `Hi ${name}, thanks for contacting EastLink. We received your message about "${subject}" and will respond within 2 business days.`,
+    })
+    logger.info('contact_message_received', { id: record.id, subject })
     return NextResponse.json({ ok: true, id: record.id })
-  } catch {
+  } catch (error) {
+    logger.error('contact_submit_failed', { error: String(error) })
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
 }

@@ -198,6 +198,7 @@ export default function DashboardPage() {
                 { icon: 'badge', label: 'Visa Status', href: '/visa', tone: 'from-brand-c to-brand-b' },
                 { icon: 'search', label: 'Find Scholarships', href: '/scholarships', tone: 'from-accent to-amber-600' },
                 { icon: 'home_work', label: 'Find Housing', href: '/accommodations', tone: 'from-brand-b to-brand-c' },
+                { icon: 'payments', label: 'Make Payment', href: '/payments', tone: 'from-[#b8913a] to-[#D4A853]' },
                 { icon: 'event', label: 'View Events', href: '/events', tone: 'from-[#1a3a5c] to-[#0a1628]' },
               ].map((a, i) => (
                 <Link
@@ -394,6 +395,13 @@ export default function DashboardPage() {
                       <div className="mt-1.5 flex justify-between text-[10px] font-medium text-on-surface-variant/70">
                         {['Submitted', 'Under Review', 'Interview Required'].map((s) => <span key={s}>{s}</span>)}
                       </div>
+                      <Link
+                        href={`/payments?universityId=${encodeURIComponent(app.universityId)}&universityName=${encodeURIComponent(app.universityName)}&applicationId=${encodeURIComponent(app.id)}`}
+                        className="mt-3 flex w-fit items-center gap-1.5 rounded-xl bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">payments</span>
+                        Pay {app.universityName} fee
+                      </Link>
                       {app.status === 'Accepted' && (
                         <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-secondary-container/40 px-4 py-2.5 text-xs font-semibold text-on-secondary-fixed">
                           <span className="material-symbols-outlined text-[16px]">celebration</span>

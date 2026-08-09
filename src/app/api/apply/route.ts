@@ -1,33 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
-const STORAGE_DIR = join(process.cwd(), 'storage')
-const FILE = join(STORAGE_DIR, 'applications.json')
-
-interface Application {
-  id: string
-  name: string
-  email: string
-  phone: string
-  country: string
-  university: string
-  program: string
-  intake: string
-  createdAt: string
-}
-
-async function appendApplication(record: Application) {
-  await mkdir(STORAGE_DIR, { recursive: true })
-  let existing: Application[] = []
-  try {
-    existing = JSON.parse(await readFile(FILE, 'utf8'))
-  } catch {
-    existing = []
-  }
-  existing.push(record)
-  await writeFile(FILE, JSON.stringify(existing, null, 2), 'utf8')
-}
+import { addApplication } from '@/lib/leads'
+import { logger } from '@/lib/logger'
+import { sendNotification } from '@/lib/notify'
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,6 +13,14 @@ export async function POST(req: NextRequest) {
     const university = typeof body.university === 'string' ? body.university.trim() : ''
     const program = typeof body.program === 'string' ? body.program.trim() : ''
     const intake = typeof body.intake === 'string' ? body.intake.trim() : ''
+    const universityId = typeof body.universityId === 'string' ? body.universityId.trim() : ''
+    const documents = Array.isArray(body.documents)
+      ? (body.documents as unknown[])
+          .filter((d): d is string => typeof d === 'string')
+          .map((d) => d.trim())
+          .filter(Boolean)
+          .slice(0, 20)
+      : []
 
     if (!name || !email || !university || !program) {
       return NextResponse.json({ error: 'Please complete all required fields.' }, { status: 400 })
@@ -47,7 +29,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
 
-    const record: Application = {
+    const record = {
       id: `APP-${Date.now()}`,
       name,
       email,
@@ -56,11 +38,21 @@ export async function POST(req: NextRequest) {
       university,
       program,
       intake,
+      universityId: universityId || undefined,
+      documents: documents.length > 0 ? documents : undefined,
       createdAt: new Date().toISOString(),
     }
-    await appendApplication(record)
+    await addApplication(record)
+    await sendNotification({
+      channel: 'email',
+      to: email,
+      subject: 'Application received — EastLink',
+      body: `Hi ${name}, we received your application to ${university} (${program}, ${intake}).${documents.length > 0 ? ` ${documents.length} document${documents.length === 1 ? '' : 's'} attached.` : ''} Track it from your EastLink dashboard.`,
+    })
+    logger.info('application_submitted', { id: record.id, university, program, universityId })
     return NextResponse.json({ ok: true, id: record.id })
-  } catch {
+  } catch (error) {
+    logger.error('application_submit_failed', { error: String(error) })
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
 }

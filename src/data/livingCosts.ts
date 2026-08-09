@@ -59,7 +59,7 @@ const countryFallback: Record<string, number> = {
   'Central African Republic': 420,
 }
 
-export function getLivingCost(city: string, country: string): LivingCost | null {
+export function getLivingCost(city: string): LivingCost | null {
   return livingCosts.find((c) => c.city === city) ?? null
 }
 

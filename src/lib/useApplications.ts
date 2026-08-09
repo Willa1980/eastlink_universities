@@ -108,11 +108,6 @@ export function useApplications() {
     persist({ ...getSnapshot(), profile })
   }, [])
 
-  const updateProfile = useCallback((patch: Partial<StudentProfile>) => {
-    const current = getSnapshot()
-    persist({ ...current, profile: current.profile ? { ...current.profile, ...patch } : null })
-  }, [])
-
   const addDocument = useCallback((file: Omit<DocumentFile, 'id' | 'uploadedAt'>) => {
     const current = getSnapshot()
     persist({

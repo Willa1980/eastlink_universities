@@ -44,6 +44,13 @@ const services = [
     cta: 'Check Requirements',
   },
   {
+    icon: 'payments',
+    title: 'Payments & Deposits',
+    description: 'Securely pay application fees and tuition deposits in USD, KES or UGX, with instant receipts and a full history.',
+    href: '/payments',
+    cta: 'Make a Payment',
+  },
+  {
     icon: 'calendar_month',
     title: 'Events & Open Days',
     description: 'Stay up to date with campus tours, webinars, and career fairs hosted by partner universities.',

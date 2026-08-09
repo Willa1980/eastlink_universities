@@ -1,7 +1,6 @@
 import 'server-only'
 
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { createListRepository } from './fileStore'
 
 export interface ApplicationLead {
   id: string
@@ -12,6 +11,8 @@ export interface ApplicationLead {
   university: string
   program: string
   intake: string
+  universityId?: string
+  documents?: string[]
   createdAt: string
 }
 
@@ -24,21 +25,23 @@ export interface ContactLead {
   createdAt: string
 }
 
-async function readJson<T>(path: string): Promise<T[]> {
-  try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown
-    return Array.isArray(parsed) ? (parsed as T[]) : []
-  } catch {
-    return []
-  }
-}
+const applications = createListRepository<ApplicationLead>('applications.json')
+const contactMessages = createListRepository<ContactLead>('contact.json')
 
 export async function listApplications(): Promise<ApplicationLead[]> {
-  const rows = await readJson<ApplicationLead>(join(process.cwd(), 'storage', 'applications.json'))
+  const rows = await applications.list()
   return rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+}
+
+export async function addApplication(record: ApplicationLead): Promise<ApplicationLead> {
+  return applications.add(record)
 }
 
 export async function listContactMessages(): Promise<ContactLead[]> {
-  const rows = await readJson<ContactLead>(join(process.cwd(), 'storage', 'contact.json'))
+  const rows = await contactMessages.list()
   return rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+}
+
+export async function addContactMessage(record: ContactLead): Promise<ContactLead> {
+  return contactMessages.add(record)
 }

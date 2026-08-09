@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@/i18n/navigation'
 import Layout from '@/components/Layout'
 import ScholarshipMatcher from '@/components/ScholarshipMatcher'
@@ -15,6 +15,7 @@ import {
   amountOptions,
   deadlineOptions,
 } from '@/data/scholarships'
+import type { Scholarship } from '@/data/scholarships'
 
 const typeChips = [
   { label: 'Government', value: 'Government', icon: 'account_balance' },
@@ -40,10 +41,21 @@ export default function ScholarshipsPage() {
   const [amountRange, setAmountRange] = useState('')
   const [deadline, setDeadline] = useState('')
   const [activeChip, setActiveChip] = useState('')
+  const [custom, setCustom] = useState<Scholarship[]>([])
 
+  useEffect(() => {
+    fetch('/api/admin/scholarships')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.scholarships)) setCustom(data.scholarships)
+      })
+      .catch(() => {})
+  }, [])
+
+  const allScholarships = [...custom, ...scholarships]
   const q = query.trim().toLowerCase()
 
-  const filtered = scholarships.filter((s) => {
+  const filtered = allScholarships.filter((s) => {
     if (source && s.source !== source) return false
     if (funding && s.funding !== funding) return false
     if (country && s.country !== country) return false
@@ -113,7 +125,7 @@ export default function ScholarshipsPage() {
             Find Funding for Your Future
           </h2>
           <p className="max-w-md text-sm text-white/70 animate-fade-in-up delay-100">
-            Search {scholarships.length} scholarships from governments, universities, NGOs and international organisations.
+            Search {allScholarships.length} scholarships from governments, universities, NGOs and international organisations.
           </p>
         </div>
       </section>

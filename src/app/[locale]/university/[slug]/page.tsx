@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Layout from '@/components/Layout'
 import SaveButton from '@/components/SaveButton'
 import CampusGallery from '@/components/CampusGallery'
+import UniversityReviews from '@/components/UniversityReviews'
 import { getUniversityBySlug } from '@/data/universities'
 import { getReviewsByUniversity } from '@/data/reviews'
 import { getLanguageRequirement } from '@/data/languageRequirements'
@@ -456,48 +457,7 @@ export default async function UniversityProfile({ params }: { params: Promise<{ 
 
       {/* Reviews */}
       <section className="animate-fade-in-up delay-300 px-4">
-        <div className="mb-3 flex items-end justify-between gap-3">
-          <h2 className="text-lg font-bold text-primary">Student Reviews</h2>
-          {uniReviews.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[18px] text-accent">star</span>
-              <span className="text-sm font-bold text-primary">{uni.rating}</span>
-              <span className="text-xs text-on-surface-variant">({uni.reviewCount.toLocaleString()} reviews)</span>
-            </div>
-          )}
-        </div>
-        {uniReviews.length > 0 ? (
-        <div className="space-y-2">
-          {uniReviews.map((r) => (
-            <div key={r.id} className="rounded-xl bg-surface-container-low p-4 ring-1 ring-outline-variant/20">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-primary text-sm font-bold text-on-primary">
-                    {r.author.split(' ').slice(0, 2).map((w) => w[0]).join('')}
-                  </span>
-                  <div>
-                    <div className="text-sm font-bold text-on-surface">{r.author}</div>
-                    <div className="text-xs text-on-surface-variant">{r.role} · {r.date}</div>
-                  </div>
-                </div>
-                <span className="flex items-center gap-0.5 rounded-lg bg-accent/10 px-2 py-1 text-xs font-bold text-accent">
-                  <span className="material-symbols-outlined text-[14px]">star</span>
-                  {r.rating.toFixed(1)}
-                </span>
-              </div>
-              <p className="mt-2.5 text-sm leading-relaxed text-on-surface-variant">{r.text}</p>
-            </div>
-          ))}
-        </div>
-        ) : (
-          <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant ring-1 ring-outline-variant/20">
-            Student reviews are not yet available for {uni.name}. Ratings and counts shown are indicative.
-          </p>
-        )}
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-on-surface-variant">
-          <span className="material-symbols-outlined text-[16px] text-primary-container">info</span>
-          Reviews are illustrative summaries for guidance. Ratings and counts are indicative.
-        </p>
+        <UniversityReviews universityId={uni.id} universityName={uni.name} staticReviews={uniReviews} />
       </section>
 
       {/* Data accuracy note */}

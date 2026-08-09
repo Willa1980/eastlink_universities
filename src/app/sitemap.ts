@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/apply`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${base}/scholarships`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${base}/accommodations`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${base}/payments`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${base}/visa`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${base}/passport`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/prepare`, changeFrequency: 'weekly', priority: 0.7 },

@@ -36,7 +36,7 @@ export default function BudgetEstimator() {
     const rentRange = getAverageRentForCity(city) ?? { min: 120, max: 300 }
     const monthlyRent =
       accType === 'Hostel' ? rentRange.min : accType === 'Apartment' ? rentRange.max : (rentRange.min + rentRange.max) / 2
-    const monthlyLiving = getLivingCost(city, uni.location.country)?.monthlyLiving ?? getCountryLivingCost(uni.location.country)
+    const monthlyLiving = getLivingCost(city)?.monthlyLiving ?? getCountryLivingCost(uni.location.country)
     const tuition = uni.tuitionUSD
     const accommodation = Math.round(monthlyRent * 12)
     const living = Math.round(monthlyLiving * 12)

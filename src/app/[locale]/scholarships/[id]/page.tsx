@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Layout from '@/components/Layout'
 import CountryFlag from '@/components/CountryFlag'
+import DeadlineReminderButton from '@/components/DeadlineReminderButton'
 import { getScholarshipById, scholarships } from '@/data/scholarships'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -136,6 +137,13 @@ export default async function ScholarshipDetail({ params }: { params: Promise<{ 
               Apply Now
             </Link>
           )}
+          <div className="mt-4 flex justify-center">
+            <DeadlineReminderButton
+              id={scholarship.id}
+              title={scholarship.name}
+              deadline={scholarship.deadline}
+            />
+          </div>
         </div>
       </section>
 

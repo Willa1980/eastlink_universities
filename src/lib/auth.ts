@@ -19,7 +19,14 @@ export interface AuthUser {
 }
 
 function secret(): string {
-  return process.env.AUTH_SECRET || 'eastlink-dev-secret-change-me-in-production'
+  const value = process.env.AUTH_SECRET
+  if (value) return value
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'AUTH_SECRET is not set. Set a strong random secret (e.g. `openssl rand -base64 32`) in production.',
+    )
+  }
+  return 'eastlink-dev-secret-change-me-in-production'
 }
 
 export async function hashPassword(password: string): Promise<string> {

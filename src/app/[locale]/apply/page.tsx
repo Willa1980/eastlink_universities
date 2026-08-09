@@ -104,7 +104,7 @@ export default function ApplyPage() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const handleSubmitApplication = (e: React.FormEvent) => {
+  const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault()
     setApplyError('')
     setApplySuccess('')
@@ -129,8 +129,32 @@ export default function ApplyPage() {
       intake: applyForm.intake,
       documents: documents.map((d) => d.id),
     })
-    setApplySuccess(`Application ${id} submitted to ${uni.name}. You can track its status below.`)
     setApplyForm({ university: '', program: '', intake: 'September' })
+    try {
+      const res = await fetch('/api/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: profile.name,
+          email: profile.email,
+          phone: profile.phone ?? '',
+          country: profile.country ?? '',
+          university: uni.name,
+          program: applyForm.program,
+          intake: applyForm.intake,
+          universityId: uni.id,
+          documents: documents.map((d) => d.name),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setApplySuccess(`Application ${data.id ?? id} submitted to ${uni.name}. You can track its status below.`)
+      } else {
+        setApplySuccess(`Application ${id} saved on this device. ${typeof data.error === 'string' ? data.error : ''}`.trim())
+      }
+    } catch {
+      setApplySuccess(`Application ${id} saved on this device — it will sync to EastLink when you're back online.`)
+    }
   }
 
   const nextStatus = (current: ApplicationStatus): ApplicationStatus | null => {

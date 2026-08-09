@@ -1,7 +1,6 @@
 import 'server-only'
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { createListRepository } from './fileStore'
 import { hashPassword } from './auth'
 import type { AuthUser, Role } from './auth'
 
@@ -14,23 +13,7 @@ export interface StoredUser {
   createdAt: string
 }
 
-const DIR = join(process.cwd(), 'storage')
-const FILE = join(DIR, 'users.json')
-
-async function readUsers(): Promise<StoredUser[]> {
-  try {
-    const parsed = JSON.parse(await readFile(FILE, 'utf8')) as unknown
-    if (!Array.isArray(parsed)) return []
-    return parsed as StoredUser[]
-  } catch {
-    return []
-  }
-}
-
-async function writeUsers(users: StoredUser[]) {
-  await mkdir(DIR, { recursive: true })
-  await writeFile(FILE, JSON.stringify(users, null, 2), 'utf8')
-}
+const users = createListRepository<StoredUser>('users.json')
 
 function toAuthUser(u: StoredUser): AuthUser {
   return { id: u.id, name: u.name, email: u.email, role: u.role }
@@ -41,13 +24,13 @@ function makeId() {
 }
 
 export async function findUserByEmail(email: string): Promise<StoredUser | undefined> {
-  const users = await readUsers()
-  return users.find((u) => u.email.toLowerCase() === email.toLowerCase())
+  const rows = await users.list()
+  const target = email.trim().toLowerCase()
+  return rows.find((u) => u.email.toLowerCase() === target)
 }
 
 export async function findUserById(id: string): Promise<AuthUser | null> {
-  const users = await readUsers()
-  const user = users.find((u) => u.id === id)
+  const user = await users.get(id)
   return user ? toAuthUser(user) : null
 }
 
@@ -57,7 +40,6 @@ export async function createUser(input: {
   password: string
   role?: Role
 }): Promise<AuthUser> {
-  const users = await readUsers()
   const email = input.email.trim().toLowerCase()
   const user: StoredUser = {
     id: makeId(),
@@ -67,21 +49,20 @@ export async function createUser(input: {
     passwordHash: await hashPassword(input.password),
     createdAt: new Date().toISOString(),
   }
-  users.push(user)
-  await writeUsers(users)
+  await users.add(user)
   return toAuthUser(user)
 }
 
 export async function listUsers(): Promise<AuthUser[]> {
-  const users = await readUsers()
-  return users
+  const rows = await users.list()
+  return rows
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     .map(toAuthUser)
 }
 
 export async function ensureAdmin(): Promise<void> {
-  const users = await readUsers()
-  if (users.some((u) => u.role === 'admin')) return
+  const rows = await users.list()
+  if (rows.some((u) => u.role === 'admin')) return
   const email = (process.env.ADMIN_EMAIL || 'admin@eastlink.africa').toLowerCase()
   const password = process.env.ADMIN_PASSWORD || 'Eastlink@123'
   const admin: StoredUser = {
@@ -92,6 +73,5 @@ export async function ensureAdmin(): Promise<void> {
     passwordHash: await hashPassword(password),
     createdAt: new Date().toISOString(),
   }
-  users.push(admin)
-  await writeUsers(users)
+  await users.add(admin)
 }
