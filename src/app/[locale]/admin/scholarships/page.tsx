@@ -5,6 +5,8 @@ import { ensureAdmin, findUserById } from '@/lib/userStore'
 import Layout from '@/components/Layout'
 import ScholarshipsContent from './scholarships-content'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Manage Scholarships | EastLink Admin',
   description: 'Create, edit and remove scholarships on the EastLink platform.',

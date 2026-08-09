@@ -2,6 +2,7 @@ import 'server-only'
 
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { get, put } from '@vercel/blob'
 
 const STORAGE_DIR = join(process.cwd(), 'storage')
 
@@ -9,30 +10,115 @@ function resolve(name: string): string {
   return join(STORAGE_DIR, name)
 }
 
-async function readJson<T>(name: string, fallback: T): Promise<T> {
-  try {
-    const raw = await readFile(resolve(name), 'utf8')
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
+function blobPath(name: string): string {
+  return `storage/${name}`
 }
 
-async function writeJsonAtomic<T>(name: string, data: T): Promise<void> {
-  const file = resolve(name)
-  await mkdir(dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8')
-  await rename(tmp, file)
+interface JsonBackend {
+  read<T>(name: string, fallback: T): Promise<T>
+  write<T>(name: string, data: T): Promise<void>
+}
+
+// In-process overlay. On serverless (Vercel) the filesystem is read-only and
+// ephemeral, so if a write fails we keep the value in memory rather than crash.
+const memory = new Map<string, unknown>()
+const memoryDirty = new Set<string>()
+
+function remember(name: string, data: unknown): void {
+  memory.set(name, data)
+  memoryDirty.add(name)
+}
+
+function memoryValue<T>(name: string): T | undefined {
+  return memoryDirty.has(name) ? (memory.get(name) as T) : undefined
+}
+
+const fileBackend: JsonBackend = {
+  async read<T>(name: string, fallback: T): Promise<T> {
+    const cached = memoryValue<T>(name)
+    if (cached !== undefined) return cached
+    try {
+      const raw = await readFile(resolve(name), 'utf8')
+      return JSON.parse(raw) as T
+    } catch {
+      return fallback
+    }
+  },
+  async write<T>(name: string, data: T): Promise<void> {
+    const file = resolve(name)
+    try {
+      await mkdir(dirname(file), { recursive: true })
+      const tmp = `${file}.${process.pid}.${Date.now()}-${Math.random().toString(36).slice(2, 8)}.tmp`
+      await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8')
+      await rename(tmp, file)
+      memoryDirty.delete(name)
+    } catch (err) {
+      remember(name, data)
+      console.error(`[storage] file write failed for ${name}, keeping value in memory`, err)
+    }
+  },
+}
+
+const blobBackend: JsonBackend = {
+  async read<T>(name: string, fallback: T): Promise<T> {
+    const cached = memoryValue<T>(name)
+    if (cached !== undefined) return cached
+    try {
+      const result = await get(blobPath(name), { access: 'public', useCache: false })
+      if (!result || result.statusCode !== 200) {
+        return (memory.get(name) as T | undefined) ?? fallback
+      }
+      const text = await new Response(result.stream).text()
+      return JSON.parse(text) as T
+    } catch {
+      return (memory.get(name) as T | undefined) ?? fallback
+    }
+  },
+  async write<T>(name: string, data: T): Promise<void> {
+    try {
+      await put(blobPath(name), JSON.stringify(data, null, 2), {
+        access: 'public',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: 'application/json',
+      })
+      memoryDirty.delete(name)
+    } catch (err) {
+      remember(name, data)
+      console.error(`[storage] blob write failed for ${name}, keeping value in memory`, err)
+    }
+  },
+}
+
+function currentBackend(): JsonBackend {
+  return process.env.BLOB_READ_WRITE_TOKEN ? blobBackend : fileBackend
+}
+
+// Serializes read-modify-write operations per store within a single process.
+const locks = new Map<string, Promise<void>>()
+
+function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(name) ?? Promise.resolve()
+  const run = prev.catch(() => {}).then(fn)
+  locks.set(name, run.then(() => undefined, () => undefined))
+  return run
 }
 
 export function createJsonStore<T>(name: string, fallback: T) {
   return {
     async read(): Promise<T> {
-      return readJson<T>(name, fallback)
+      return currentBackend().read<T>(name, fallback)
     },
     async write(data: T): Promise<void> {
-      await writeJsonAtomic<T>(name, data)
+      await withLock(name, () => currentBackend().write<T>(name, data))
+    },
+    async mutate(fn: (current: T) => T | Promise<T>): Promise<T> {
+      return withLock(name, async () => {
+        const current = await currentBackend().read<T>(name, fallback)
+        const next = await fn(current)
+        await currentBackend().write<T>(name, next)
+        return next
+      })
     },
   }
 }
@@ -57,25 +143,32 @@ export function createListRepository<T extends { id: string }>(name: string): Li
       return rows.find((r) => r.id === id)
     },
     async add(record: T): Promise<T> {
-      const rows = await store.read()
-      rows.push(record)
-      await store.write(rows)
+      await store.mutate((rows) => {
+        rows.push(record)
+        return rows
+      })
       return record
     },
     async update(id: string, patch: Partial<T>): Promise<boolean> {
-      const rows = await store.read()
-      const idx = rows.findIndex((r) => r.id === id)
-      if (idx < 0) return false
-      rows[idx] = { ...rows[idx], ...patch, id }
-      await store.write(rows)
-      return true
+      let updated = false
+      await store.mutate((rows) => {
+        const idx = rows.findIndex((r) => r.id === id)
+        if (idx >= 0) {
+          rows[idx] = { ...rows[idx], ...patch, id }
+          updated = true
+        }
+        return rows
+      })
+      return updated
     },
     async remove(id: string): Promise<boolean> {
-      const rows = await store.read()
-      const next = rows.filter((r) => r.id !== id)
-      if (next.length === rows.length) return false
-      await store.write(next)
-      return true
+      let removed = false
+      await store.mutate((rows) => {
+        const next = rows.filter((r) => r.id !== id)
+        removed = next.length !== rows.length
+        return next
+      })
+      return removed
     },
   }
 }

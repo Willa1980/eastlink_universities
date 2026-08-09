@@ -5,6 +5,8 @@ import { ensureAdmin, findUserById, listUsers } from '@/lib/userStore'
 import { listApplications, listContactMessages } from '@/lib/leads'
 import AdminContent from './admin-content'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Admin | EastLink University Finder',
   description: 'EastLink back-office — applications, contact messages and users.',

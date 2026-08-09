@@ -60,23 +60,31 @@ Copy `.env.example` to `.env.local` and fill in what you need:
 | Variable       | Required | Purpose                                              |
 | -------------- | -------- | ---------------------------------------------------- |
 | `AUTH_SECRET`  | yes\*    | Signs session cookies. **Must be changed in production** — the app refuses to run with the default value when `NODE_ENV=production`. |
+| `BLOB_READ_WRITE_TOKEN` | no† | When set, server persistence uses **Vercel Blob** instead of local files. Required for Vercel deployments (added automatically by Vercel when you attach Blob storage). |
 | `PAYMENT_PROVIDER` | no   | `mock` (default) — the only provider wired in currently. |
 | `NOTIFY_PROVIDER`  | no   | `file` (default) — writes notification records to `storage/notifications`. `console` logs instead. |
 
 \* Required in production. The dev default is insecure by design.
+† No Blob token locally → JSON files; no Blob token on Vercel → in-memory fallback so the app still runs (data resets on cold start).
 
 ## Data Layer
 
-The app persists to **flat JSON files** in the ignored `storage/` directory via an **atomic, typed file store** (`src/lib/fileStore.ts`): writes go to a temp file first and are `rename`d into place, so readers never see a half-written file. Typed repositories built on top of it (`src/lib/userStore.ts`, `leads.ts`, `paymentStore.ts`, `reviewStore.ts`, `scholarshipStore.ts`, `notify.ts`) expose the same `list/get/add/update/remove` API. Client-side preferences (saved items, applications, checklist) live in `localStorage` through hooks in `src/lib/` (session-scoped via `scopedStorageKey`).
+Server persistence funnels through `src/lib/fileStore.ts` as **typed JSON repositories** (`userStore.ts`, `leads.ts`, `paymentStore.ts`, `reviewStore.ts`, `scholarshipStore.ts`, `notify.ts`, `userData.ts`) exposing the same `list/get/add/update/remove` API. The backend is selected automatically:
 
-**Migrating to a database:** all server persistence funnels through `src/lib/fileStore.ts`. To move to Postgres (recommended via Prisma), swap `fileStore` implementations for the repositories — the API routes and admin pages should not need changes.
+- **`BLOB_READ_WRITE_TOKEN` set** → **Vercel Blob** (`storage/*.json` pathnames; overwrite-enabled). This is the production path on Vercel — persistent, read-only-filesystem-safe.
+- **No token, non-production** (local dev/build) → **atomic JSON files** in the git-ignored `storage/` directory (temp file + `rename`, so readers never see a half-written file).
+- **No token, production** (e.g. Vercel without Blob) → **in-memory fallback**; writes that fail on a read-only filesystem are kept in memory so requests never crash.
+
+Read-modify-write operations are serialized per store with an in-process lock to reduce lost updates. Client-side preferences (saved items, applications, checklist) live in `localStorage` through hooks in `src/lib/` (session-scoped via `scopedStorageKey`).
+
+**Migrating to a database:** all server persistence funnels through `src/lib/fileStore.ts`. To move to Postgres (recommended via Prisma), swap `fileStore` implementations for the repositories — the API routes and admin pages should not need changes. Admin pages are `force-dynamic`, so no server data is written during static prerendering.
 
 ## Project Structure
 
 ```
 .
 ├── .github/workflows/ci.yml   # Lint + typecheck + tests + build on push/PR
-├── storage/                   # Runtime JSON persistence (git-ignored)
+├── storage/                   # Local JSON persistence for development (git-ignored; Vercel Blob in production)
 └── src/
     ├── app/
     │   ├── [locale]/          # Localized pages (all routes)
@@ -103,7 +111,7 @@ Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workfl
 
 ## Roadmap
 
-- [x] Storage abstraction layer — atomic, typed file store (`src/lib/fileStore.ts`)
+- [x] Storage abstraction layer — typed repositories on `fileStore` with local-file, Vercel Blob, and in-memory backends
 - [x] Payments — mock gateway + checkout flow + dashboard receipts, with university & application association ready for settlement (`/payments`)
 - [x] Notifications — notify service + deadline reminders + contact/apply confirmations
 - [x] User reviews — submit flow (`UniversityReviews`) + admin moderation
@@ -119,7 +127,7 @@ Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workfl
 ## Known Limitations
 
 - **Payments** are a mocked prototype (M-Pesa/card UI with a simulated gateway).
-- **Email/SMS** notifications write records to disk. Connect a provider in `src/lib/notify.ts`.
+- **Email/SMS** notifications write records to the store (local file / Blob). Connect a provider in `src/lib/notify.ts`.
 - **Content is English-only** — page content is not yet translated to the 6 locales.
 - **Chat** is simulated; no real messaging transport yet.
 - **Application status** is self-managed by the student.
