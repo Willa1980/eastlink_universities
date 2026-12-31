@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { addContactMessage } from '@/lib/leads'
 import { logger } from '@/lib/logger'
 import { sendNotification } from '@/lib/notify'
+import { enforceRateLimit, RATE_LIMITS } from '@/lib/apiSecurity'
 
 export async function POST(req: NextRequest) {
+  const blocked = enforceRateLimit(req, RATE_LIMITS.contact)
+  if (blocked) return blocked
   try {
     const body = await req.json()
     const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -30,8 +33,8 @@ export async function POST(req: NextRequest) {
     await sendNotification({
       channel: 'email',
       to: email,
-      subject: 'We received your message — EastLink',
-      body: `Hi ${name}, thanks for contacting EastLink. We received your message about "${subject}" and will respond within 2 business days.`,
+      subject: 'We received your message — East African Universities',
+      body: `Hi ${name}, thanks for contacting East African Universities. We received your message about "${subject}" and will respond within 2 business days.`,
     })
     logger.info('contact_message_received', { id: record.id, subject })
     return NextResponse.json({ ok: true, id: record.id })

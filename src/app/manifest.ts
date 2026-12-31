@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'EastLink University Finder',
-    short_name: 'EastLink',
+    name: 'East African Universities',
+    short_name: 'EAU',
     description: 'Find your future across East Africa — universities, scholarships, visas and more.',
     start_url: '/',
     scope: '/',

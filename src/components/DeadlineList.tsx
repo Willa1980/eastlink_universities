@@ -1,15 +1,18 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import CountryFlag from '@/components/CountryFlag'
+import CountryName from '@/components/CountryName'
 import { deadlines, type DeadlineItem, type DeadlineCategory } from '@/data/deadlines'
+import { useDataTr } from '@/components/DataI18nProvider'
 
-const cats: { label: string; value: DeadlineCategory | ''; icon: string }[] = [
-  { label: 'All', value: '', icon: 'apps' },
-  { label: 'University', value: 'University', icon: 'school' },
-  { label: 'Scholarship', value: 'Scholarship', icon: 'workspace_premium' },
-  { label: 'General', value: 'General', icon: 'event_available' },
+const cats: { key: string; value: DeadlineCategory | ''; icon: string }[] = [
+  { key: 'all', value: '', icon: 'apps' },
+  { key: 'university', value: 'University', icon: 'school' },
+  { key: 'scholarship', value: 'Scholarship', icon: 'workspace_premium' },
+  { key: 'general', value: 'General', icon: 'event_available' },
 ]
 
 const catMeta: Record<DeadlineCategory, { icon: string; color: string }> = {
@@ -25,15 +28,19 @@ function daysFromNow(dateStr: string): number {
   return Math.ceil(diff / (1000 * 60 * 60 * 24))
 }
 
-function statusFor(item: DeadlineItem): { label: string; tone: 'soon' | 'ok' | 'closed' | 'rolling' } {
-  if (item.ongoing) return { label: 'Rolling / Ongoing', tone: 'rolling' }
+type DeadlineStatus = { labelKey: 'rolling' | 'closed' | 'daysLeft'; tone: 'soon' | 'ok' | 'closed' | 'rolling'; count?: number }
+
+function statusFor(item: DeadlineItem): DeadlineStatus {
+  if (item.ongoing) return { labelKey: 'rolling', tone: 'rolling' }
   const d = daysFromNow(item.date)
-  if (d < 0) return { label: 'Closed', tone: 'closed' }
-  if (d <= 30) return { label: `${d} day${d === 1 ? '' : 's'} left`, tone: 'soon' }
-  return { label: `${d} days left`, tone: 'ok' }
+  if (d < 0) return { labelKey: 'closed', tone: 'closed' }
+  if (d <= 30) return { labelKey: 'daysLeft', tone: 'soon', count: d }
+  return { labelKey: 'daysLeft', tone: 'ok', count: d }
 }
 
 export default function DeadlineList() {
+  const t = useTranslations('Ui.deadlines')
+  const td = useDataTr()
   const [cat, setCat] = useState<DeadlineCategory | ''>('')
 
   const items = useMemo(() => {
@@ -57,7 +64,7 @@ export default function DeadlineList() {
           const active = cat === c.value
           return (
             <button
-              key={c.label}
+              key={c.value}
               onClick={() => setCat(c.value)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-all active:scale-95 ${
                 active
@@ -66,7 +73,7 @@ export default function DeadlineList() {
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">{c.icon}</span>
-              {c.label}
+              {t(c.key)}
               <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-white/20' : 'bg-surface-variant'}`}>
                 {counts[c.value] ?? 0}
               </span>
@@ -100,20 +107,20 @@ export default function DeadlineList() {
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-primary-container">{item.category}</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-primary-container">{t(item.category.toLowerCase())}</span>
                       {item.country && item.country !== 'Multiple' && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-on-surface-variant">
                           <CountryFlag country={item.country} className="h-3 w-[18px]" />
-                          {item.country}
+                          <CountryName country={item.country} />
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-0.5 text-base font-bold leading-snug text-on-surface">{item.title}</h3>
+                    <h3 className="mt-0.5 text-base font-bold leading-snug text-on-surface">{td(item.title)}</h3>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant">
                       {item.universityName && (
                         <span className="flex items-center gap-1">
                           <span className="material-symbols-outlined text-[14px]">school</span>
-                          {item.universityName}
+                          {td(item.universityName)}
                         </span>
                       )}
                       <span className="flex items-center gap-1 font-semibold text-primary">
@@ -125,16 +132,16 @@ export default function DeadlineList() {
                 </div>
                 <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold ${toneClasses}`}>
                   {status.tone === 'rolling' && <span className="material-symbols-outlined text-[14px]">autorenew</span>}
-                  {status.label}
+                  {status.labelKey === 'daysLeft' ? t('daysLeft', { count: status.count ?? 0 }) : t(status.labelKey)}
                 </span>
               </div>
-              {item.note && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{item.note}</p>}
+              {item.note && <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">{td(item.note)}</p>}
               {item.href && (
                 <Link
                   href={item.href}
                   className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary transition-all hover:gap-2"
                 >
-                  View details
+                  {t('viewDetails')}
                   <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </Link>
               )}
@@ -145,8 +152,7 @@ export default function DeadlineList() {
 
       <p className="mt-6 flex items-start gap-1.5 text-xs leading-relaxed text-on-surface-variant">
         <span className="material-symbols-outlined text-[16px] text-primary-container">info</span>
-        Deadlines are indicative and compiled for guidance. Always confirm exact dates with the university, scholarship
-        provider or immigration authority.
+        {t('note')}
       </p>
     </div>
   )

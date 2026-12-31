@@ -1,9 +1,14 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata: Metadata = {
-  title: 'Messages | EastLink University Finder',
-  description: 'Chat with university admissions teams and EastLink advisors across East Africa.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'Messages' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
 
 export default function MessagesLayout({ children }: { children: ReactNode }) {

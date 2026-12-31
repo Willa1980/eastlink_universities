@@ -66,7 +66,7 @@ export const notifications: Notification[] = [
   {
     id: 'n7',
     icon: 'campaign',
-    title: 'Welcome to EastLink',
+    title: 'Welcome to East African Universities',
     detail: 'Set up your profile and documents to start applying to universities.',
     timestamp: '1 week ago',
     read: true,

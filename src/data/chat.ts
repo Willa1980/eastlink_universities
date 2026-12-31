@@ -88,7 +88,7 @@ export const aiRules: AiRule[] = [
   {
     match: /hi|hello|hey|good (morning|afternoon|evening)/i,
     reply:
-      'Hello! I am EastLink\'s study assistant. I can help with scholarships, entry requirements, visas, accommodation, costs and picking the right university. What would you like to explore today?',
+      'Hello! I am your East African Universities study assistant. I can help with scholarships, entry requirements, visas, accommodation, costs and picking the right university. What would you like to explore today?',
   },
 ]
 
@@ -110,7 +110,7 @@ export const aiQuickPrompts = [
 export const aiWelcome: AiMessage = {
   id: 'ai-welcome',
   sender: 'assistant',
-  text: 'Hi there, I am your EastLink study assistant. Ask me about scholarships, entry requirements, visas, programmes or universities across East Africa — or tap a suggestion below to get started.',
+  text: 'Hi there, I am your East African Universities study assistant. Ask me about scholarships, entry requirements, visas, programmes or universities across East Africa — or tap a suggestion below to get started.',
   timestamp: 'now',
 }
 

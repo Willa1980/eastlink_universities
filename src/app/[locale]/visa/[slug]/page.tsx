@@ -2,14 +2,16 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { visaCountries, getVisaCountry } from '@/data/visa'
 import VisaCountryContent from './visa-country-content'
+import { getTranslations } from 'next-intl/server'
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; locale: string }> }): Promise<Metadata> {
+  const { slug, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'VisaCountry' })
   const visa = getVisaCountry(slug)
-  if (!visa) return { title: 'Visa Guide Not Found' }
+  if (!visa) return { title: t('meta.notFound') }
   return {
-    title: `Student Visa Guide — ${visa.name} | EastLink`,
-    description: `Student visa requirements, documents, fees, processing time, renewal and immigration contacts for ${visa.name}.`,
+    title: t('meta.title', { name: visa.name }),
+    description: t('meta.description', { name: visa.name }),
   }
 }
 

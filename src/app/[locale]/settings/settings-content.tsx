@@ -1,11 +1,15 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useAppSettings, type TextSize, type ThemeMode } from '@/lib/useAppSettings'
 import { usePush } from '@/lib/usePush'
 import { useInstallPrompt } from '@/lib/useInstallPrompt'
 import { useOffline } from '@/lib/useOffline'
+import { getCurrentPosition } from '@/lib/location'
+import LogoutButton from '@/components/LogoutButton'
+import PasswordSettings from '@/components/PasswordSettings'
 
 function Card({
   icon,
@@ -124,6 +128,8 @@ export default function SettingsContent() {
   const { permission, requestPermission, sendTest } = usePush()
   const { canInstall, installed, promptInstall } = useInstallPrompt()
   const online = useOffline()
+  const [locationBusy, setLocationBusy] = useState(false)
+  const [locationError, setLocationError] = useState('')
 
   const themeOptions: { value: ThemeMode; label: string }[] = [
     { value: 'light', label: t('themeLight') },
@@ -139,6 +145,33 @@ export default function SettingsContent() {
   const handleEnableNotifications = async () => {
     const perm = await requestPermission()
     update({ notificationsEnabled: perm === 'granted' })
+  }
+
+  const handleEnableLocation = async () => {
+    if (locationBusy) return
+    setLocationBusy(true)
+    setLocationError('')
+    const coords = await getCurrentPosition()
+    if (coords) {
+      try {
+        window.localStorage.setItem('eastlink:location', JSON.stringify(coords))
+      } catch {
+        // storage unavailable — the toggle still works for the session
+      }
+      update({ locationEnabled: true })
+    } else {
+      setLocationError(t('locationDenied'))
+    }
+    setLocationBusy(false)
+  }
+
+  const handleDisableLocation = () => {
+    try {
+      window.localStorage.removeItem('eastlink:location')
+    } catch {
+      // storage unavailable
+    }
+    update({ locationEnabled: false })
   }
 
   return (
@@ -211,16 +244,22 @@ export default function SettingsContent() {
             {state.locationEnabled ? (
               <div className="flex flex-col items-end gap-2">
                 <StatusChip tone="ok">{t('locationEnabled')}</StatusChip>
-                <Switch checked onChange={() => update({ locationEnabled: false })} />
+                <Switch checked onChange={handleDisableLocation} />
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => update({ locationEnabled: true })}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-on-primary shadow transition-all active:scale-95"
-              >
-                {t('enableLocation')}
-              </button>
+              <div className="flex flex-col items-end gap-2">
+                {locationError && (
+                  <span className="max-w-[200px] text-right text-[11px] font-medium text-error">{locationError}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleEnableLocation}
+                  disabled={locationBusy}
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-on-primary shadow transition-all active:scale-95 disabled:opacity-50"
+                >
+                  {locationBusy ? '…' : t('enableLocation')}
+                </button>
+              </div>
             )}
           </Row>
         </Card>
@@ -263,6 +302,18 @@ export default function SettingsContent() {
               {t('openStudentId')}
             </Link>
           </Row>
+        </Card>
+
+        {/* Password */}
+        <Card icon="key" title={t('password')} desc={t('passwordDesc')}>
+          <PasswordSettings />
+        </Card>
+
+        {/* Account */}
+        <Card icon="account_circle" title={t('account')} desc={t('accountDesc')}>
+          <div className="py-1">
+            <LogoutButton />
+          </div>
         </Card>
       </div>
     </div>

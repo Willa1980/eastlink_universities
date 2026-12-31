@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { signOut } from 'next-auth/react'
 import { useRouter } from '@/i18n/navigation'
 import { setSessionUser } from '@/lib/session'
 import type { AuthUser } from '@/lib/auth'
 import type { ApplicationLead, ContactLead } from '@/lib/leads'
 import type { SubmittedReview } from '@/lib/reviewStore'
+import type { UniversityContact } from '@/lib/leadsOutbox'
 
 type TabKey = 'applications' | 'messages' | 'users' | 'reviews'
 
@@ -20,19 +23,24 @@ function formatDate(iso: string) {
 export default function AdminContent({
   user,
   applications,
-  messages,
-  users,
+  messages: initialMessages,
+  users: initialUsers,
+  contacts,
 }: {
   user: AuthUser
   applications: ApplicationLead[]
   messages: ContactLead[]
   users: AuthUser[]
+  contacts: Record<string, UniversityContact>
 }) {
   const router = useRouter()
+  const t = useTranslations('Admin')
   const [tab, setTab] = useState<TabKey>('applications')
   const [loggingOut, setLoggingOut] = useState(false)
   const [reviews, setReviews] = useState<SubmittedReview[]>([])
   const [busyId, setBusyId] = useState('')
+  const [users, setUsers] = useState<AuthUser[]>(initialUsers)
+  const [messages, setMessages] = useState<ContactLead[]>(initialMessages)
 
   useEffect(() => {
     fetch('/api/reviews')
@@ -75,7 +83,7 @@ export default function AdminContent({
     if (loggingOut) return
     setLoggingOut(true)
     try {
-      await fetch('/api/auth/logout', { method: 'POST' })
+      await signOut({ redirect: false })
     } catch {
       // continue regardless
     }
@@ -83,11 +91,103 @@ export default function AdminContent({
     router.replace('/')
   }
 
-  const tabs: { key: TabKey; label: string; icon: string; count: number }[] = [
-    { key: 'applications', label: 'Applications', icon: 'edit_note', count: applications.length },
-    { key: 'messages', label: 'Messages', icon: 'mail', count: messages.length },
-    { key: 'users', label: 'Users', icon: 'group', count: users.length },
-    { key: 'reviews', label: 'Reviews', icon: 'reviews', count: reviews.length },
+  const ROLE_LABELS: Record<string, string> = { admin: t('roleAdmin'), student: t('roleStudent'), university_admin: 'University Admin' }
+
+  const changeRole = async (id: string, role: 'admin' | 'student' | 'university_admin') => {
+    setBusyId(id)
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, role }),
+      })
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } as AuthUser : u)))
+      }
+    } catch {
+      // ignore
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  const removeUser = async (id: string) => {
+    if (!window.confirm(t('deleteUserConfirm'))) return
+    setBusyId(id)
+    try {
+      const res = await fetch(`/api/admin/users?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (res.ok) setUsers((prev) => prev.filter((u) => u.id !== id))
+    } catch {
+      // ignore
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  const removeMessage = async (id: string) => {
+    if (!window.confirm(t('deleteMessageConfirm'))) return
+    setBusyId(id)
+    try {
+      const res = await fetch(`/api/admin/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (res.ok) setMessages((prev) => prev.filter((m) => m.id !== id))
+    } catch {
+      // ignore
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  const exportCsv = () => {
+    const header = ['Name', 'Email', 'Phone', 'Country', 'University', 'Program', 'Intake', 'Documents', 'Submitted']
+    const rows = applications.map((a) =>
+      [
+        a.name,
+        a.email,
+        a.phone || '',
+        a.country || '',
+        a.university,
+        a.program,
+        a.intake || '',
+        (a.documents || []).join('; '),
+        a.createdAt,
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(','),
+    )
+    const blob = new Blob([header.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `applications-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const forwardMail = (a: ApplicationLead, contact: UniversityContact) => {
+    const subject = encodeURIComponent(`Application: ${a.name} — ${a.university} (${a.program})`)
+    const body = encodeURIComponent(
+      [
+        'New application via East African Universities:',
+        '',
+        `Name: ${a.name}`,
+        `Email: ${a.email}`,
+        ...(a.phone ? [`Phone: ${a.phone}`] : []),
+        ...(a.country ? [`Country: ${a.country}`] : []),
+        `University: ${a.university}`,
+        `Programme: ${a.program}`,
+        ...(a.intake ? [`Intake: ${a.intake}`] : []),
+        ...(a.documents?.length ? [`Documents: ${a.documents.join(', ')}`] : []),
+        'Track the application in the East African Universities admin panel.',
+      ].join('\n'),
+    )
+    return `mailto:${contact.email}?subject=${subject}&body=${body}`
+  }
+
+  const tabs: { key: TabKey; icon: string; count: number }[] = [
+    { key: 'applications', icon: 'edit_note', count: applications.length },
+    { key: 'messages', icon: 'mail', count: messages.length },
+    { key: 'users', icon: 'group', count: users.length },
+    { key: 'reviews', icon: 'reviews', count: reviews.length },
   ]
 
   return (
@@ -98,13 +198,13 @@ export default function AdminContent({
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-2xl text-primary-container">shield</span>
             <span className="text-lg font-bold tracking-tight text-primary">
-              East<span className="text-primary-container">Link</span> <span className="text-on-surface-variant">Admin</span>
+              East African <span className="text-primary-container">Universities</span> <span className="text-on-surface-variant">{t('headerAdmin')}</span>
             </span>
           </div>
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-xs font-semibold text-on-surface">{user.name}</p>
-              <p className="text-[10px] text-on-surface-variant">{user.email} · admin</p>
+              <p className="text-[10px] text-on-surface-variant">{user.email} · {ROLE_LABELS[user.role]}</p>
             </div>
             <button
               onClick={logout}
@@ -112,7 +212,7 @@ export default function AdminContent({
               className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-on-surface-variant transition-all hover:border-error/50 hover:text-error active:scale-95 disabled:opacity-60"
             >
               <span className="material-symbols-outlined text-[16px]">logout</span>
-              {loggingOut ? '…' : 'Log out'}
+              {loggingOut ? '…' : t('logOut')}
             </button>
           </div>
         </div>
@@ -121,27 +221,27 @@ export default function AdminContent({
       <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 pb-16">
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
-          {tabs.map((t) => (
-            <div key={t.key} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 text-center shadow-sm">
-              <span className="material-symbols-outlined text-accent">{t.icon}</span>
-              <div className="text-2xl font-bold text-primary">{t.count}</div>
-              <div className="text-[10px] uppercase tracking-wide text-on-surface-variant">{t.label}</div>
+          {tabs.map((tab) => (
+            <div key={tab.key} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 text-center shadow-sm">
+              <span className="material-symbols-outlined text-accent">{tab.icon}</span>
+              <div className="text-2xl font-bold text-primary">{tab.count}</div>
+              <div className="text-[10px] uppercase tracking-wide text-on-surface-variant">{t(`tabs.${tab.key}.label`)}</div>
             </div>
           ))}
         </div>
 
         {/* Tabs */}
         <nav className="flex gap-2 overflow-x-auto hide-scrollbar">
-          {tabs.map((t) => (
+          {tabs.map((tb) => (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              key={tb.key}
+              onClick={() => setTab(tb.key)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all active:scale-95 ${
-                tab === t.key ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-variant'
+                tab === tb.key ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-variant'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
-              {t.label}
+              <span className="material-symbols-outlined text-[16px]">{tb.icon}</span>
+              {t(`tabs.${tb.key}.label`)}
             </button>
           ))}
         </nav>
@@ -150,37 +250,73 @@ export default function AdminContent({
         {tab === 'applications' && (
           <div className="flex flex-col gap-3">
             {applications.length === 0 ? (
-              <EmptyState icon="inbox" text="No applications submitted yet." />
+              <EmptyState icon="inbox" text={t('emptyApplications')} />
             ) : (
-              applications.map((a) => (
-                <div key={a.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-on-surface">{a.name}</p>
-                      <p className="text-xs text-on-surface-variant">{a.email}{a.phone ? ` · ${a.phone}` : ''}</p>
+              <>
+                <div className="flex items-center justify-end">
+                  <button
+                    onClick={exportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-primary transition-all hover:bg-primary/10 active:scale-95"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">download</span>
+                    {t('exportCsv')}
+                  </button>
+                </div>
+                {applications.map((a) => (
+                  <div key={a.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-on-surface">{a.name}</p>
+                        <p className="text-xs text-on-surface-variant">{a.email}{a.phone ? ` · ${a.phone}` : ''}</p>
+                      </div>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{formatDate(a.createdAt)}</span>
                     </div>
-                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{formatDate(a.createdAt)}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 font-medium text-primary">
-                      <span className="material-symbols-outlined text-[13px]">school</span>
-                      {a.university}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
-                      {a.program}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
-                      {a.intake || '—'}
-                    </span>
-                    {a.country && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
-                        <span className="material-symbols-outlined text-[13px]">public</span>
-                        {a.country}
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 font-medium text-primary">
+                        <span className="material-symbols-outlined text-[13px]">school</span>
+                        {a.university}
                       </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
+                        {a.program}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
+                        {a.intake || '—'}
+                      </span>
+                      {a.country && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 font-medium text-on-surface-variant">
+                          <span className="material-symbols-outlined text-[13px]">public</span>
+                          {a.country}
+                        </span>
+                      )}
+                    </div>
+                    {a.documents && a.documents.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {a.documents.map((d) => (
+                          <span key={d} className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface-container-high px-2.5 py-1 text-[10px] font-medium text-on-surface-variant">
+                            <span className="material-symbols-outlined text-[12px] shrink-0">attach_file</span>
+                            <span className="truncate">{d}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {a.universityId && contacts[a.universityId] && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/20 pt-3">
+                        <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-medium text-on-surface-variant">
+                          <span className="material-symbols-outlined text-[13px] shrink-0">mark_email_unread</span>
+                          <span className="truncate">{t('universityContact')}: {contacts[a.universityId].email}</span>
+                        </span>
+                        <a
+                          href={forwardMail(a, contacts[a.universityId])}
+                          className="inline-flex items-center gap-1 rounded-xl bg-secondary-container px-3 py-1.5 text-[11px] font-bold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">outgoing_mail</span>
+                          {t('forwardTo')}
+                        </a>
+                      </div>
                     )}
                   </div>
-                </div>
-              ))
+                ))}
+              </>
             )}
           </div>
         )}
@@ -189,7 +325,7 @@ export default function AdminContent({
         {tab === 'messages' && (
           <div className="flex flex-col gap-3">
             {messages.length === 0 ? (
-              <EmptyState icon="mail" text="No contact messages yet." />
+              <EmptyState icon="mail" text={t('emptyMessages')} />
             ) : (
               messages.map((m) => (
                 <div key={m.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
@@ -201,6 +337,23 @@ export default function AdminContent({
                     <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{formatDate(m.createdAt)}</span>
                   </div>
                   <p className="mt-3 rounded-xl bg-surface-variant/50 px-3.5 py-3 text-xs leading-relaxed text-on-surface-variant">{m.message}</p>
+                  <div className="mt-3 flex gap-2">
+                    <a
+                      href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(`Re: ${m.subject}`)}`}
+                      className="inline-flex items-center gap-1 rounded-xl bg-secondary-container px-3.5 py-2 text-xs font-bold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">reply</span>
+                      {t('reply')}
+                    </a>
+                    <button
+                      onClick={() => removeMessage(m.id)}
+                      disabled={busyId === m.id}
+                      className="ml-auto flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold text-error transition-all hover:bg-error/10 active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">delete</span>
+                      {t('delete')}
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -221,11 +374,39 @@ export default function AdminContent({
                 </div>
                 <span
                   className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
-                    u.role === 'admin' ? 'bg-secondary-container text-on-secondary-fixed' : 'bg-surface-variant text-on-surface-variant'
+                    u.role === 'admin' ? 'bg-secondary-container text-on-secondary-fixed' : u.role === 'university_admin' ? 'bg-primary/10 text-primary' : 'bg-surface-variant text-on-surface-variant'
                   }`}
                 >
-                  {u.role}
+                  {ROLE_LABELS[u.role] || u.role}
                 </span>
+                <div className="flex shrink-0 gap-1.5">
+                  <button
+                    onClick={() => changeRole(u.id, u.role === 'admin' ? 'student' : u.role === 'university_admin' ? 'student' : 'university_admin')}
+                    disabled={busyId === u.id || u.id === user.id}
+                    title={u.role === 'university_admin' ? 'Make student' : u.role === 'admin' ? t('makeStudent') : 'Make university admin'}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant text-on-surface-variant transition-all hover:border-primary hover:text-primary active:scale-95 disabled:opacity-40"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {u.role === 'university_admin' ? 'person' : u.role === 'admin' ? 'person' : 'apartment'}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => changeRole(u.id, u.role === 'admin' ? 'university_admin' : 'admin')}
+                    disabled={busyId === u.id || u.id === user.id}
+                    title={u.role === 'admin' ? 'Make university admin' : t('makeAdmin')}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant text-on-surface-variant transition-all hover:border-primary hover:text-primary active:scale-95 disabled:opacity-40"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+                  </button>
+                  <button
+                    onClick={() => removeUser(u.id)}
+                    disabled={busyId === u.id || u.id === user.id}
+                    title={t('deleteUser')}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant text-on-surface-variant transition-all hover:border-error hover:text-error active:scale-95 disabled:opacity-40"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">delete</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -236,12 +417,12 @@ export default function AdminContent({
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-on-surface-variant">
-                {reviews.length} review{reviews.length === 1 ? '' : 's'} awaiting moderation.
+                {t('reviewsAwaiting', { n: reviews.length })}
               </p>
-              <LinkAdmin href="/admin/scholarships" label="Manage scholarships" />
+              <LinkAdmin href="/admin/scholarships" label={t('manageScholarships')} />
             </div>
             {reviews.length === 0 ? (
-              <EmptyState icon="reviews" text="No reviews to moderate." />
+              <EmptyState icon="reviews" text={t('emptyReviews')} />
             ) : (
               reviews.map((r) => (
                 <div key={r.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
@@ -259,7 +440,7 @@ export default function AdminContent({
                     <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
                       r.moderated ? 'bg-secondary-container text-on-secondary-fixed' : 'bg-accent/15 text-primary'
                     }`}>
-                      {r.moderated ? 'Published' : 'Pending'}
+                      {r.moderated ? t('statusPublished') : t('statusPending')}
                     </span>
                   </div>
                   <p className="mt-3 rounded-xl bg-surface-variant/50 px-3.5 py-3 text-xs leading-relaxed text-on-surface-variant">{r.text}</p>
@@ -270,7 +451,7 @@ export default function AdminContent({
                       className="flex items-center gap-1 rounded-xl bg-secondary-container px-3.5 py-2 text-xs font-bold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[15px]">check</span>
-                      Approve
+                      {t('approve')}
                     </button>
                     <button
                       onClick={() => moderate(r.id, 'reject')}
@@ -278,7 +459,7 @@ export default function AdminContent({
                       className="flex items-center gap-1 rounded-xl bg-surface-variant px-3.5 py-2 text-xs font-semibold text-on-surface-variant transition-all hover:bg-error/10 hover:text-error active:scale-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[15px]">block</span>
-                      Reject
+                      {t('reject')}
                     </button>
                     <button
                       onClick={() => removeReview(r.id)}
@@ -286,7 +467,7 @@ export default function AdminContent({
                       className="ml-auto flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold text-error transition-all hover:bg-error/10 active:scale-95 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-[15px]">delete</span>
-                      Delete
+                      {t('delete')}
                     </button>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { currencies, convert, formatMoney } from '@/data/currency'
 
 export default function CurrencyConverter({
@@ -12,6 +13,7 @@ export default function CurrencyConverter({
   defaultTo?: string
   initialAmount?: number
 }) {
+  const t = useTranslations('Ui.currency')
   const [amount, setAmount] = useState(String(initialAmount))
   const [from, setFrom] = useState(defaultFrom)
   const [to, setTo] = useState(defaultTo)
@@ -32,14 +34,14 @@ export default function CurrencyConverter({
           <span className="material-symbols-outlined text-[22px]">currency_exchange</span>
         </span>
         <div>
-          <h3 className="font-headline-sm text-headline-sm text-primary">Currency Converter</h3>
-          <p className="text-xs text-on-surface-variant">Indicative rates for planning — actual bank/forex rates vary.</p>
+          <h3 className="font-headline-sm text-headline-sm text-primary">{t('title')}</h3>
+          <p className="text-xs text-on-surface-variant">{t('subtitle')}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
         <div>
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">Amount</label>
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('amount')}</label>
           <input
             type="number"
             min={0}
@@ -49,7 +51,7 @@ export default function CurrencyConverter({
           />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">From</label>
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('from')}</label>
           <select
             value={from}
             onChange={(e) => setFrom(e.target.value)}
@@ -63,12 +65,12 @@ export default function CurrencyConverter({
         <button
           onClick={() => { setFrom(to); setTo(from) }}
           className="mb-0.5 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary-container transition-all hover:bg-primary/20 active:scale-90"
-          aria-label="Swap currencies"
+          aria-label={t('swap')}
         >
           <span className="material-symbols-outlined">swap_horiz</span>
         </button>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">To</label>
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('to')}</label>
           <select
             value={to}
             onChange={(e) => setTo(e.target.value)}
@@ -105,7 +107,7 @@ export default function CurrencyConverter({
 
       <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-on-surface-variant">
         <span className="material-symbols-outlined text-[14px] text-primary-container">info</span>
-        Rates are indicative planning estimates and are not guaranteed. Confirm current rates with your bank or a licensed forex bureau.
+        {t('note')}
       </p>
     </div>
   )

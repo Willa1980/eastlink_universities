@@ -2,14 +2,16 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { countries, slugToCountry } from '@/data/universities'
 import CountryContent from './country-content'
+import { getTranslations } from 'next-intl/server'
 
-export async function generateMetadata({ params }: { params: Promise<{ country: string }> }): Promise<Metadata> {
-  const { country } = await params
+export async function generateMetadata({ params }: { params: Promise<{ country: string; locale: string }> }): Promise<Metadata> {
+  const { country, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'Country' })
   const name = slugToCountry[country]
-  if (!name) return { title: 'Country Not Found' }
+  if (!name) return { title: t('meta.notFound') }
   return {
-    title: `Universities in ${name} | EastLink University Finder`,
-    description: `Discover universities in ${name} — programs, tuition, ratings and application guidance across East Africa.`,
+    title: t('meta.title', { name }),
+    description: t('meta.description', { name }),
   }
 }
 

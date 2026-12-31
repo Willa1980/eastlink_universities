@@ -22,7 +22,7 @@ const SETTINGS_INIT = `try{(function(){
   if(s.textSize==='lg')d.setAttribute('data-text-scale','lg');else if(s.textSize==='md')d.setAttribute('data-text-scale','md');else d.removeAttribute('data-text-scale');
   if(s.highContrast)d.classList.add('high-contrast');
   if(s.reducedMotion)d.classList.add('reduce-motion');
-}catch(e){}})()`
+})()}catch(e){}`
 
 export default function RootLayout({
   children,

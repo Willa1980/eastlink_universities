@@ -2,40 +2,37 @@
 
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
 import Layout from '@/components/Layout'
 import CountryFlag from '@/components/CountryFlag'
 import VisaEligibilityWizard from '@/components/VisaEligibilityWizard'
+import VisaFeeButton from '@/components/VisaFeeButton'
 import { visaCountries, visaFaqs, applicationGuide } from '@/data/visa'
+import { countryKey } from '@/i18n/countries'
+import { useDataTr } from '@/components/DataI18nProvider'
 
 const eligibilityQuestions = [
-  {
-    id: 'admission',
-    label: 'Do you have an admission letter from a university abroad?',
-    hint: 'Most student visas require a formal admission letter.',
-  },
-  {
-    id: 'passport',
-    label: 'Is your passport valid for at least 6 months beyond your stay?',
-    hint: 'A common requirement across all East African countries.',
-  },
-  {
-    id: 'funds',
-    label: 'Can you prove you have funds for tuition and living costs?',
-    hint: 'Bank statements or a sponsorship letter are typically required.',
-  },
-  {
-    id: 'insurance',
-    label: 'Do you have (or can you get) health / travel insurance?',
-    hint: 'Often requested, and strongly recommended everywhere.',
-  },
-  {
-    id: 'clearance',
-    label: 'Do you have a police clearance certificate?',
-    hint: 'Required for long-stay visas in several countries.',
-  },
+  { id: 'admission' },
+  { id: 'passport' },
+  { id: 'funds' },
+  { id: 'insurance' },
+  { id: 'clearance' },
 ]
 
+function parseFeeAmount(amount?: string): number | null {
+  if (!amount) return null
+  const m = amount.match(/\d+/)
+  return m ? Number(m[0]) : null
+}
+
 export default function VisaPage() {
+  const t = useTranslations('Visa')
+  const tc = useTranslations('Countries')
+  const td = useDataTr()
+  const countryLabel = (name: string) => {
+    const k = countryKey(name)
+    return k ? tc(k) : td(name)
+  }
   const [selectedCountry, setSelectedCountry] = useState('')
   const [answers, setAnswers] = useState<Record<string, boolean>>({})
   const [showResults, setShowResults] = useState(false)
@@ -56,7 +53,7 @@ export default function VisaPage() {
   }
 
   return (
-    <Layout activeNav="explore">
+    <Layout>
       {/* Hero */}
       <section className="gradient-hero relative overflow-hidden px-6 pb-10 pt-10 text-white">
         <div className="absolute -left-20 -top-20 h-60 w-60 rounded-full bg-white/5 blur-3xl" />
@@ -64,13 +61,13 @@ export default function VisaPage() {
         <div className="relative z-10 flex flex-col gap-3">
           <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-medium tracking-wide text-white/80 backdrop-blur-sm animate-fade-in">
             <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-            Student Visa Hub
+            {t('heroBadge')}
           </div>
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl animate-fade-in-up">
-            Study Abroad Visas, Made Simple
+            {t('heroTitle')}
           </h2>
           <p className="max-w-md text-sm text-white/70 animate-fade-in-up delay-100">
-            Country-by-country student visa requirements, documents, fees, processing times and immigration contacts across {visaCountries.length} East African destinations.
+            {t('heroSubtitle', { count: visaCountries.length })}
           </p>
         </div>
       </section>
@@ -78,7 +75,7 @@ export default function VisaPage() {
       {/* Country selector + quick facts */}
       <section className="px-4 pt-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-primary">Visa Requirements by Country</h3>
+          <h3 className="text-lg font-bold text-primary">{t('visaByCountry')}</h3>
         </div>
 
         <div className="relative animate-fade-in-up delay-100">
@@ -88,10 +85,10 @@ export default function VisaPage() {
             onChange={(e) => setSelectedCountry(e.target.value)}
             className="w-full appearance-none rounded-2xl border border-outline-variant bg-surface-container-lowest py-3.5 pl-12 pr-10 text-sm text-on-surface shadow-sm outline-none transition-all duration-300 focus:border-primary focus:shadow-lg focus:ring-2 focus:ring-primary/20"
           >
-            <option value="">Choose a country to see its visa details...</option>
+            <option value="">{t('selectPlaceholder')}</option>
             {visaCountries.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.name} — {c.visaName}
+                {countryLabel(c.name)} — {td(c.visaName)}
               </option>
             ))}
           </select>
@@ -104,23 +101,23 @@ export default function VisaPage() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
                 <span className="material-symbols-outlined text-[20px] text-primary-container">badge</span>
-                <span className="text-xs text-on-surface-variant">Visa Type</span>
-                <span className="text-sm font-bold text-on-surface">{selected.visaName}</span>
+                <span className="text-xs text-on-surface-variant">{t('visaType')}</span>
+                <span className="text-sm font-bold text-on-surface">{td(selected.visaName)}</span>
               </div>
               <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
                 <span className="material-symbols-outlined text-[20px] text-primary-container">hourglass_top</span>
-                <span className="text-xs text-on-surface-variant">Processing Time</span>
-                <span className="text-sm font-bold text-on-surface">{selected.processingTime}</span>
+                <span className="text-xs text-on-surface-variant">{t('processingTime')}</span>
+                <span className="text-sm font-bold text-on-surface">{td(selected.processingTime)}</span>
               </div>
               <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
                 <span className="material-symbols-outlined text-[20px] text-primary-container">attach_money</span>
-                <span className="text-xs text-on-surface-variant">Fees From</span>
+                <span className="text-xs text-on-surface-variant">{t('feesFrom')}</span>
                 <span className="text-sm font-bold text-on-surface">{selected.fees[0]?.amount ?? '—'}</span>
               </div>
               <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
                 <span className="material-symbols-outlined text-[20px] text-primary-container">refresh</span>
-                <span className="text-xs text-on-surface-variant">Renewable</span>
-                <span className="text-sm font-bold text-on-surface">{selected.renewal ? 'Yes' : '—'}</span>
+                <span className="text-xs text-on-surface-variant">{t('renewable')}</span>
+                <span className="text-sm font-bold text-on-surface">{selected.renewal ? t('yes') : '—'}</span>
               </div>
             </div>
 
@@ -129,7 +126,7 @@ export default function VisaPage() {
               <h4 className="mb-3 flex items-center gap-2 text-base font-bold text-primary">
                 <span className="material-symbols-outlined text-[20px] text-accent">rule</span>
                 <CountryFlag country={selected.name} className="h-4 w-6" />
-                Requirements in {selected.name}
+                {t('requirementsIn', { name: countryLabel(selected.name) })}
               </h4>
               <ul className="flex flex-col gap-3">
                 {selected.requirements.map((r) => (
@@ -138,8 +135,8 @@ export default function VisaPage() {
                       <span className="material-symbols-outlined text-[12px]">check</span>
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-on-surface">{r.title}</p>
-                      <p className="text-xs text-on-surface-variant">{r.detail}</p>
+                      <p className="text-sm font-semibold text-on-surface">{td(r.title)}</p>
+                      <p className="text-xs text-on-surface-variant">{td(r.detail)}</p>
                     </div>
                   </li>
                 ))}
@@ -148,9 +145,13 @@ export default function VisaPage() {
                 href={`/visa/${selected.slug}`}
                 className="mt-4 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-all hover:shadow-lg"
               >
-                Full guide — documents, fees, links & contacts
+                {t('fullGuide')}
                 <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </Link>
+              <VisaFeeButton
+                amountLabel={td(selected.fees[0]?.amount ?? '—')}
+                amountUSD={parseFeeAmount(selected.fees[0]?.amount)}
+              />
             </div>
           </div>
         )}
@@ -169,15 +170,40 @@ export default function VisaPage() {
             >
               <span className="material-symbols-outlined text-[14px]">{c.icon}</span>
               <CountryFlag country={c.name} className="h-3.5 w-[21px]" />
-              {c.name}
+              {countryLabel(c.name)}
             </Link>
           ))}
         </div>
       </section>
 
+      {/* Scan & verify */}
+      <section className="px-4 pt-8">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-a via-brand-b to-brand-c p-6 text-white shadow-xl">
+          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/5 blur-3xl" />
+          <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-sm">
+                <span className="material-symbols-outlined text-[26px] text-accent">document_scanner</span>
+              </span>
+              <div>
+                <h3 className="text-base font-bold">{t('scanTitle')}</h3>
+                <p className="mt-0.5 max-w-sm text-xs leading-relaxed text-white/70">{t('scanSubtitle')}</p>
+              </div>
+            </div>
+            <Link
+              href="/visa/scan"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-primary shadow-lg transition-all hover:shadow-xl active:scale-95"
+            >
+              <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+              {t('scanCta')}
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Application guide */}
       <section className="px-4 pt-8">
-        <h3 className="mb-4 text-lg font-bold text-primary">Student Visa Application Guide</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('applicationGuideTitle')}</h3>
         <div className="flex flex-col gap-3">
           {applicationGuide.map((step, i) => (
             <div
@@ -190,7 +216,7 @@ export default function VisaPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-accent">Step {i + 1}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-accent">{t('stepLabel', { number: i + 1 })}</span>
                 </div>
                 <h4 className="text-sm font-bold text-on-surface">{step.title}</h4>
                 <p className="mt-0.5 text-xs leading-relaxed text-on-surface-variant">{step.detail}</p>
@@ -208,10 +234,10 @@ export default function VisaPage() {
         <div className="rounded-3xl bg-gradient-to-br from-brand-a via-brand-b to-brand-c p-6 text-white shadow-xl">
           <div className="mb-1 flex items-center gap-2">
             <span className="material-symbols-outlined text-accent">fact_check</span>
-            <h3 className="text-lg font-bold">Visa Eligibility Checker</h3>
+            <h3 className="text-lg font-bold">{t('eligibilityCheckerTitle')}</h3>
           </div>
           <p className="mb-5 text-sm text-white/70">
-            Answer {eligibilityQuestions.length} quick questions to see how prepared you are for a student visa application.
+            {t('eligibilityIntro', { count: eligibilityQuestions.length })}
           </p>
 
           {!showResults ? (
@@ -224,7 +250,7 @@ export default function VisaPage() {
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-medium text-white">
                           <span className="mr-1.5 text-white/50">{i + 1}.</span>
-                          {q.label}
+                          {t(`questions.${q.id}.label`)}
                         </p>
                         {answered && (
                           <span className="material-symbols-outlined shrink-0 text-[18px] text-secondary-fixed">
@@ -232,7 +258,7 @@ export default function VisaPage() {
                           </span>
                         )}
                       </div>
-                      <p className="mb-3 mt-1 text-xs text-white/60">{q.hint}</p>
+                      <p className="mb-3 mt-1 text-xs text-white/60">{t(`questions.${q.id}.hint`)}</p>
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleAnswer(q.id, true)}
@@ -242,7 +268,7 @@ export default function VisaPage() {
                               : 'bg-white/10 text-white hover:bg-white/20'
                           }`}
                         >
-                          Yes
+                          {t('answerYes')}
                         </button>
                         <button
                           onClick={() => handleAnswer(q.id, false)}
@@ -252,7 +278,7 @@ export default function VisaPage() {
                               : 'bg-white/10 text-white hover:bg-white/20'
                           }`}
                         >
-                          No
+                          {t('answerNo')}
                         </button>
                       </div>
                     </div>
@@ -264,7 +290,7 @@ export default function VisaPage() {
                 disabled={!allAnswered}
                 className="mt-5 w-full rounded-2xl bg-accent py-3.5 text-sm font-bold text-primary shadow-lg transition-all hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {allAnswered ? 'Check my eligibility' : `Answer all questions (${answeredCount}/${eligibilityQuestions.length})`}
+                {allAnswered ? t('checkEligibility') : t('answerAllQuestions', { answered: answeredCount, total: eligibilityQuestions.length })}
               </button>
             </>
           ) : (
@@ -275,7 +301,7 @@ export default function VisaPage() {
 
       {/* FAQ */}
       <section className="px-4 pt-8 pb-8">
-        <h3 className="mb-4 text-lg font-bold text-primary">Frequently Asked Questions</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('faqTitle')}</h3>
         <div className="flex flex-col gap-3">
           {visaFaqs.map((f, i) => {
             const open = openFaq === i
@@ -308,17 +334,17 @@ export default function VisaPage() {
 
       {/* Related tools */}
       <section className="px-4 pt-8 pb-8">
-        <h3 className="mb-4 text-lg font-bold text-primary">Related tools</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('relatedTools')}</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Link href="/passport" className="group rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg">
             <span className="material-symbols-outlined text-[24px] text-accent">airplane_ticket</span>
-            <p className="mt-2 text-sm font-bold text-on-surface">Passport &amp; Travel Document Checker</p>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Validity, entry requirements, travel documents &amp; renewal.</p>
+            <p className="mt-2 text-sm font-bold text-on-surface">{t('passportCheckerTitle')}</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{t('passportCheckerDesc')}</p>
           </Link>
           <Link href="/checker" className="group rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg">
             <span className="material-symbols-outlined text-[24px] text-accent">rule</span>
-            <p className="mt-2 text-sm font-bold text-on-surface">Entry Requirements Checker</p>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Nationality → destination → university → program.</p>
+            <p className="mt-2 text-sm font-bold text-on-surface">{t('entryCheckerTitle')}</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{t('entryCheckerDesc')}</p>
           </Link>
         </div>
       </section>
@@ -326,8 +352,8 @@ export default function VisaPage() {
       {/* FAB */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
-        aria-label="Scroll to top"
+        className="fixed bottom-24 right-6 z-40 md:hidden flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
+        aria-label={t('scrollToTop')}
       >
         <span className="material-symbols-outlined text-[24px]">keyboard_arrow_up</span>
       </button>
@@ -342,6 +368,7 @@ function EligibilityResult({
   answers: Record<string, boolean>
   onReset: () => void
 }) {
+  const t = useTranslations('Visa')
   const yesCount = eligibilityQuestions.filter((q) => answers[q.id]).length
   const missing = eligibilityQuestions.filter((q) => !answers[q.id])
   const percent = Math.round((yesCount / eligibilityQuestions.length) * 100)
@@ -349,21 +376,21 @@ function EligibilityResult({
   let status: { label: string; tone: string; note: string }
   if (percent === 100) {
     status = {
-      label: 'Excellent — you look ready to apply!',
+      label: t('resultExcellentLabel'),
       tone: 'text-secondary-fixed',
-      note: 'Gather your documents and start the application for your chosen country. Keep copies of everything.',
+      note: t('resultExcellentNote'),
     }
   } else if (percent >= 60) {
     status = {
-      label: 'Almost there — a few items to sort out.',
+      label: t('resultAlmostLabel'),
       tone: 'text-accent',
-      note: 'You meet most requirements. Address the gaps below before submitting to avoid delays.',
+      note: t('resultAlmostNote'),
     }
   } else {
     status = {
-      label: 'You need to prepare a few things first.',
+      label: t('resultPrepareLabel'),
       tone: 'text-white',
-      note: 'Student visas are usually refused because of missing documents or funds. Work through the list below.',
+      note: t('resultPrepareNote'),
     }
   }
 
@@ -393,12 +420,12 @@ function EligibilityResult({
 
       {missing.length > 0 && (
         <div className="mb-5 rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">Things to fix</p>
+          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">{t('thingsToFix')}</p>
           <ul className="flex flex-col gap-2.5">
             {missing.map((q) => (
               <li key={q.id} className="flex items-start gap-2.5 text-sm text-white/90">
                 <span className="material-symbols-outlined text-[18px] text-white/60">error_outline</span>
-                {q.label}
+                {t(`questions.${q.id}.label`)}
               </li>
             ))}
           </ul>
@@ -409,7 +436,7 @@ function EligibilityResult({
         onClick={onReset}
         className="w-full rounded-2xl border border-white/30 bg-white/10 py-3 text-sm font-semibold text-white transition-all hover:bg-white/20 active:scale-95"
       >
-        Retake the checker
+        {t('retakeChecker')}
       </button>
     </div>
   )

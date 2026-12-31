@@ -4,13 +4,18 @@ import { getSessionUser } from '@/lib/auth'
 import { ensureAdmin, findUserById } from '@/lib/userStore'
 import Layout from '@/components/Layout'
 import ScholarshipsContent from './scholarships-content'
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Manage Scholarships | EastLink Admin',
-  description: 'Create, edit and remove scholarships on the EastLink platform.',
-  robots: { index: false, follow: false },
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'AdminScholarships' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+    robots: { index: false, follow: false },
+  }
 }
 
 export default async function AdminScholarshipsPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -21,7 +26,7 @@ export default async function AdminScholarshipsPage({ params }: { params: Promis
     redirect(`/${locale}/login?next=/${locale}/admin/scholarships`)
   }
   return (
-    <Layout activeNav="explore">
+    <Layout>
       <ScholarshipsContent />
     </Layout>
   )

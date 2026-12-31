@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useSavedScholarships } from '@/lib/useSavedScholarships'
 
 interface ScholarshipSaveButtonProps {
@@ -8,6 +9,7 @@ interface ScholarshipSaveButtonProps {
 }
 
 export default function ScholarshipSaveButton({ id, className = '' }: ScholarshipSaveButtonProps) {
+  const t = useTranslations('Ui.aria')
   const { isSaved, toggle } = useSavedScholarships()
   const saved = isSaved(id)
 
@@ -15,8 +17,8 @@ export default function ScholarshipSaveButton({ id, className = '' }: Scholarshi
     <button
       onClick={() => toggle(id)}
       aria-pressed={saved}
-      aria-label={saved ? 'Remove from saved scholarships' : 'Save scholarship'}
-      title={saved ? 'Remove from saved scholarships' : 'Save scholarship'}
+      aria-label={saved ? t('removeSave') : t('save')}
+      title={saved ? t('removeSave') : t('save')}
       className={className}
     >
       <span

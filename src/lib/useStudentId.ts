@@ -20,10 +20,10 @@ function generateReference() {
     Array.from({ length: n }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('')
   const memberNumber = `1024-${rand(4)}-${rand(4)}`
   return {
-    reference: `EL-${year}-${rand(5)}`,
+    reference: `EAU-${year}-${rand(5)}`,
     memberNumber,
     issuedAt: new Date().toISOString(),
-    qrPayload: `EASTLINK-STUDENT:EL-${year}-${rand(5)}`,
+    qrPayload: `EAU-STUDENT:EAU-${year}-${rand(5)}`,
   }
 }
 

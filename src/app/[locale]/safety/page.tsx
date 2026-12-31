@@ -1,15 +1,19 @@
 import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
 import Layout from '@/components/Layout'
 import SafetyContent from './safety-content'
 
-export const metadata: Metadata = {
-  title: 'Safety & Emergency Contacts | EastLink',
-  description: 'Emergency numbers, police, ambulance and student helplines for every East African study destination, plus safety tips for international students.',
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('Safety')
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
 
 export default function SafetyPage() {
   return (
-    <Layout activeNav="explore">
+    <Layout>
       <SafetyContent />
     </Layout>
   )

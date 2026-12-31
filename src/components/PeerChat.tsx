@@ -1,12 +1,16 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { makeMessageId, nowTime, peerGreetings, pickPeerReply } from '@/data/chat'
 import type { PeerMessage, StudentPeer } from '@/data/chat'
+import { useDataTr } from './DataI18nProvider'
 
 export default function PeerChat({ peer }: { peer: StudentPeer }) {
+  const t = useTranslations('Ui.ai')
+  const td = useDataTr()
   const [messages, setMessages] = useState<PeerMessage[]>([
-    { id: `${peer.id}-welcome`, text: peerGreetings[peer.id], sender: 'peer', timestamp: 'now' },
+    { id: `${peer.id}-welcome`, text: td(peerGreetings[peer.id] ?? ''), sender: 'peer', timestamp: 'now' },
   ])
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
@@ -28,7 +32,7 @@ export default function PeerChat({ peer }: { peer: StudentPeer }) {
     setTimeout(() => {
       setMessages((prev) => [
         ...prev,
-        { id: makeMessageId('p'), text: pickPeerReply(), sender: 'peer', timestamp: nowTime() },
+        { id: makeMessageId('p'), text: td(pickPeerReply()), sender: 'peer', timestamp: nowTime() },
       ])
       setTyping(false)
     }, 1300)
@@ -59,7 +63,7 @@ export default function PeerChat({ peer }: { peer: StudentPeer }) {
                 <p className="font-body-md text-body-md leading-relaxed">{msg.text}</p>
               </div>
               <span className={`mt-1 block text-[10px] font-label-caps text-on-surface-variant/50 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                {msg.timestamp === 'now' ? 'just now' : msg.timestamp}
+                {msg.timestamp === 'now' ? t('justNow') : msg.timestamp}
               </span>
             </div>
           </div>

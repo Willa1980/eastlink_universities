@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
 import { preparePhases, prepareResources } from '@/data/prepare'
 import { scopedStorageKey } from '@/lib/session'
 
@@ -36,6 +37,7 @@ function getServerSnapshot() {
 }
 
 export default function PrepareContent() {
+  const t = useTranslations('Prepare')
   const checked = useSyncExternalStore(subscribe, loadChecked, getServerSnapshot)
   const [openPhase, setOpenPhase] = useState(preparePhases[0].key)
 
@@ -80,13 +82,13 @@ export default function PrepareContent() {
         <div className="relative z-10 flex flex-col gap-3">
           <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-medium tracking-wide text-white/80 backdrop-blur-sm animate-fade-in">
             <span className="material-symbols-outlined text-[14px] text-accent">luggage</span>
-            Study Abroad Guide
+            {t('badge')}
           </div>
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl animate-fade-in-up">
-            Pre-departure &amp; Arrival Guide
+            {t('heroTitle')}
           </h2>
           <p className="max-w-md text-sm text-white/70 animate-fade-in-up delay-100">
-            Work through this checklist to stay organised — from your offer letter to your first week on campus.
+            {t('heroSubtitle')}
           </p>
         </div>
       </section>
@@ -96,15 +98,15 @@ export default function PrepareContent() {
         <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-bold text-on-surface">Your progress</p>
-              <p className="text-xs text-on-surface-variant">{totalDone} of {totalItems} tasks complete</p>
+              <p className="text-sm font-bold text-on-surface">{t('progressTitle')}</p>
+              <p className="text-xs text-on-surface-variant">{t('tasksComplete', { done: totalDone, total: totalItems })}</p>
             </div>
             {totalDone > 0 && (
               <button
                 onClick={clearAll}
                 className="text-xs font-semibold text-primary transition-colors hover:text-primary-container"
               >
-                Reset
+                {t('reset')}
               </button>
             )}
           </div>
@@ -116,7 +118,7 @@ export default function PrepareContent() {
           </div>
           <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-on-surface-variant">
             <span className="material-symbols-outlined text-[14px] text-primary-container">info</span>
-            Your checklist is saved automatically on this device.
+            {t('savedLocally')}
           </p>
         </div>
       </section>
@@ -193,7 +195,7 @@ export default function PrepareContent() {
 
       {/* Resources */}
       <section className="px-4 pb-4">
-        <h3 className="mb-4 text-lg font-bold text-primary">Related tools</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('relatedTools')}</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {prepareResources.map((r) => (
             <Link

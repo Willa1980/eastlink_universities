@@ -134,7 +134,7 @@ export interface ListRepository<T extends { id: string }> {
 export function createListRepository<T extends { id: string }>(name: string): ListRepository<T> {
   const store = createJsonStore<T[]>(name, [])
 
-  return {
+  const jsonRepo: ListRepository<T> = {
     async list(): Promise<T[]> {
       return store.read()
     },
@@ -169,6 +169,41 @@ export function createListRepository<T extends { id: string }>(name: string): Li
         return next
       })
       return removed
+    },
+  }
+
+  // Opt-in SQLite backend. The JSON store remains the default; set
+  // STORAGE_BACKEND=sqlite to persist through better-sqlite3 instead.
+  if (process.env.STORAGE_BACKEND !== 'sqlite') return jsonRepo
+
+  let sqliteRepo: ListRepository<T> | null = null
+  const resolveSqlite = async (): Promise<ListRepository<T>> => {
+    if (sqliteRepo) return sqliteRepo
+    try {
+      const mod = await import('./sqliteStore')
+      if (!mod.hasSqliteStore(name)) return jsonRepo
+      sqliteRepo = mod.createSqliteRepository<T>(name)
+      return sqliteRepo
+    } catch {
+      return jsonRepo
+    }
+  }
+
+  return {
+    async list(): Promise<T[]> {
+      return (await resolveSqlite()).list()
+    },
+    async get(id: string): Promise<T | undefined> {
+      return (await resolveSqlite()).get(id)
+    },
+    async add(record: T): Promise<T> {
+      return (await resolveSqlite()).add(record)
+    },
+    async update(id: string, patch: Partial<T>): Promise<boolean> {
+      return (await resolveSqlite()).update(id, patch)
+    },
+    async remove(id: string): Promise<boolean> {
+      return (await resolveSqlite()).remove(id)
     },
   }
 }

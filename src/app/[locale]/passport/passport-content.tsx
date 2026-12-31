@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
 import CountryFlag from '@/components/CountryFlag'
 import { passportCountries } from '@/data/passport'
 
 export default function PassportContent() {
+  const t = useTranslations('Passport')
   const [selected, setSelected] = useState<string | null>(null)
   const [expiry, setExpiry] = useState('')
 
@@ -21,19 +23,19 @@ export default function PassportContent() {
   const expiryStatus =
     expiryDate && daysUntil !== null && daysUntil < 0
       ? {
-          label: 'Expired — renew immediately',
+          label: t('statusExpired'),
           tone: 'bg-error/10 text-error',
           icon: 'error',
         }
       : expiryDate && monthsUntil !== null && monthsUntil < 6
         ? {
-            label: `Expires in ${daysUntil} day${daysUntil === 1 ? '' : 's'} — renew soon (passports should be valid 6 months beyond travel)`,
+            label: t('statusExpiring', { days: daysUntil ?? 0 }),
             tone: 'bg-accent/15 text-primary',
             icon: 'warning',
           }
         : expiryDate && daysUntil !== null
           ? {
-              label: `Valid — expires in ${daysUntil} day${daysUntil === 1 ? '' : 's'}`,
+              label: t('statusValid', { days: daysUntil }),
               tone: 'bg-secondary-container text-on-secondary-fixed',
               icon: 'verified',
             }
@@ -48,13 +50,13 @@ export default function PassportContent() {
         <div className="relative z-10 flex flex-col gap-3">
           <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-medium tracking-wide text-white/80 backdrop-blur-sm animate-fade-in">
             <span className="material-symbols-outlined text-[14px] text-accent">airplane_ticket</span>
-            Travel Documents Hub
+            {t('badge')}
           </div>
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl animate-fade-in-up">
-            Passport &amp; Travel Document Checker
+            {t('title')}
           </h2>
           <p className="max-w-md text-sm text-white/70 animate-fade-in-up delay-100">
-            Check passport validity, entry requirements, required travel documents and renewal rules for your study destination.
+            {t('subtitle')}
           </p>
         </div>
       </section>
@@ -63,7 +65,7 @@ export default function PassportContent() {
       <section className="px-4">
         <div className="mb-4 flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary">1</span>
-          <h3 className="text-lg font-bold text-primary">Choose your destination country</h3>
+          <h3 className="text-lg font-bold text-primary">{t('chooseDestination')}</h3>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {passportCountries.map((c) => (
@@ -93,7 +95,7 @@ export default function PassportContent() {
         <section className="px-4 animate-fade-in-up">
           <div className="mb-4 flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary">2</span>
-            <h3 className="text-lg font-bold text-primary">What you need before travelling</h3>
+            <h3 className="text-lg font-bold text-primary">{t('whatYouNeed')}</h3>
           </div>
 
           <div className="flex flex-col gap-4">
@@ -101,12 +103,12 @@ export default function PassportContent() {
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
                 <span className="material-symbols-outlined text-[22px] text-accent">event_available</span>
-                <h4 className="mt-2 text-sm font-bold text-on-surface">Passport validity</h4>
+                <h4 className="mt-2 text-sm font-bold text-on-surface">{t('passportValidity')}</h4>
                 <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">{info.validity}</p>
               </div>
               <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
                 <span className="material-symbols-outlined text-[22px] text-accent">auto_stories</span>
-                <h4 className="mt-2 text-sm font-bold text-on-surface">Blank pages</h4>
+                <h4 className="mt-2 text-sm font-bold text-on-surface">{t('blankPages')}</h4>
                 <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">{info.blankPages}</p>
               </div>
             </div>
@@ -115,7 +117,7 @@ export default function PassportContent() {
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
               <h4 className="flex items-center gap-2 text-sm font-bold text-primary">
                 <span className="material-symbols-outlined text-[18px]">travel_explore</span>
-                Entry requirement
+                {t('entryRequirement')}
               </h4>
               <p className="mt-1.5 text-xs leading-relaxed text-on-surface-variant">{info.entryRequirement}</p>
             </div>
@@ -124,7 +126,7 @@ export default function PassportContent() {
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
               <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-on-surface">
                 <span className="material-symbols-outlined text-[18px] text-accent">fact_check</span>
-                Required travel documents
+                {t('requiredTravelDocuments')}
               </h4>
               <ul className="flex flex-col gap-2.5">
                 {info.travelDocuments.map((doc) => (
@@ -142,7 +144,7 @@ export default function PassportContent() {
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
               <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-on-surface">
                 <span className="material-symbols-outlined text-[18px] text-accent">history_edu</span>
-                Passport renewal &amp; permits
+                {t('passportRenewalPermits')}
               </h4>
               <div className="flex flex-col gap-2.5 text-sm text-on-surface-variant">
                 <p className="flex items-start gap-2.5">
@@ -176,10 +178,10 @@ export default function PassportContent() {
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
               <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-on-surface">
                 <span className="material-symbols-outlined text-[18px] text-accent">alarm</span>
-                Document expiry reminder
+                {t('documentExpiryReminder')}
               </h4>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Enter your passport expiry date</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('enterExpiryDate')}</span>
                 <input
                   type="date"
                   value={expiry}
@@ -199,7 +201,7 @@ export default function PassportContent() {
               href={`/visa/${info.slug}`}
               className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-all hover:shadow-lg active:scale-95"
             >
-              Full student visa guide for {info.country}
+              {t('fullVisaGuide', { country: info.country })}
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
             </Link>
           </div>
@@ -208,17 +210,17 @@ export default function PassportContent() {
 
       {/* Related */}
       <section className="px-4 pb-4">
-        <h3 className="mb-4 text-lg font-bold text-primary">Related tools</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('relatedTools')}</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Link href="/visa" className="group rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg">
             <span className="material-symbols-outlined text-[24px] text-accent">badge</span>
-            <p className="mt-2 text-sm font-bold text-on-surface">Student Visa Guide</p>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Requirements, documents, fees, steps &amp; processing times.</p>
+            <p className="mt-2 text-sm font-bold text-on-surface">{t('relatedVisaGuideTitle')}</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{t('relatedVisaGuideDesc')}</p>
           </Link>
           <Link href="/checker" className="group rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg">
             <span className="material-symbols-outlined text-[24px] text-accent">rule</span>
-            <p className="mt-2 text-sm font-bold text-on-surface">Entry Requirements Checker</p>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Nationality → destination → university → program.</p>
+            <p className="mt-2 text-sm font-bold text-on-surface">{t('relatedCheckerTitle')}</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{t('relatedCheckerDesc')}</p>
           </Link>
         </div>
       </section>

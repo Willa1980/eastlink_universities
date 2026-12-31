@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import Layout from '@/components/Layout'
 import { universities } from '@/data/universities'
@@ -41,6 +42,8 @@ function formatDate(iso: string) {
 }
 
 export default function ApplyPage() {
+  const t = useTranslations('Apply')
+  const tUi = useTranslations('Ui.common')
   const { state, saveProfile, addDocument, removeDocument, addApplication, updateStatus, removeApplication } = useApplications()
   const { profile, documents, applications } = state
 
@@ -57,23 +60,20 @@ export default function ApplyPage() {
 
   const countryList = useMemo(() => [...new Set(universities.map((u) => u.location.country))].sort(), [])
 
-  const universitiesInCountry = useMemo(
-    () =>
-      profile?.country
-        ? universities
-            .filter((u) => u.location.country === profile.country)
-            .sort((a, b) => a.name.localeCompare(b.name))
-        : [],
-    [profile],
+  const allUniversities = useMemo(
+    () => [...universities].sort((a, b) => a.name.localeCompare(b.name)),
+    [],
   )
   const selectedUni = universities.find((u) => u.slug === applyForm.university)
   const programOptions = selectedUni?.programs?.map((p) => p.name) ?? []
+  const programDef = selectedUni?.programs?.find((p) => p.name === applyForm.program)
+  const requiredDocs = programDef?.requiredDocuments ?? []
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault()
     setProfileError('')
     if (!profileForm.name.trim() || !profileForm.email.trim()) {
-      setProfileError('Please enter your name and a valid email address.')
+      setProfileError(t('profileNameEmailError'))
       return
     }
     saveProfile({
@@ -88,19 +88,36 @@ export default function ApplyPage() {
     setEditingProfile(false)
   }
 
-  const handleFileChange = (files: FileList | null) => {
+  const handleFileChange = async (files: FileList | null) => {
     if (!files) return
-    Array.from(files).forEach((file) => {
+    setApplyError('')
+    for (const file of Array.from(files)) {
       if (file.size > 8 * 1024 * 1024) {
-        setApplyError(`"${file.name}" is over 8 MB — please upload a smaller file.`)
-        return
+        setApplyError(t('fileTooLarge', { name: file.name }))
+        continue
       }
-      addDocument({
-        name: file.name,
-        type: file.type || 'application/octet-stream',
-        size: file.size,
-      })
-    })
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        const res = await fetch('/api/upload', { method: 'POST', body: formData })
+        const data = await res.json()
+        if (!res.ok) {
+          setApplyError(data.error || t('fileTooLarge', { name: file.name }))
+          continue
+        }
+        if (data.file?.id) {
+          addDocument({
+            id: data.file.id,
+            name: data.file.originalName || file.name,
+            type: data.file.mimeType || file.type || 'application/octet-stream',
+            size: data.file.size || file.size,
+            uploadedAt: data.file.uploadedAt || new Date().toISOString(),
+          } as any)
+        }
+      } catch {
+        setApplyError(t('fileTooLarge', { name: file.name }))
+      }
+    }
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -109,25 +126,43 @@ export default function ApplyPage() {
     setApplyError('')
     setApplySuccess('')
     if (!profile) {
-      setApplyError('Please complete your profile first so universities know who you are.')
+      setApplyError(t('profileRequiredError'))
       return
     }
     if (!applyForm.university || !applyForm.program) {
-      setApplyError('Choose a university and a program.')
+      setApplyError(t('chooseUniProgramError'))
       return
     }
     if (documents.length === 0) {
-      setApplyError('Upload at least one document before submitting — transcripts and ID are usually required.')
+      setApplyError(t('documentsRequiredError'))
       return
     }
     const uni = universities.find((u) => u.slug === applyForm.university)
     if (!uni) return
+    const programDef2 = uni.programs?.find((p: any) => p.name === applyForm.program) as any
+    if (programDef2?.deadline) {
+      const d = new Date(programDef2.deadline)
+      if (!isNaN(d.getTime()) && d < new Date(new Date().toDateString())) {
+        setApplyError('Applications closed for this program (deadline passed).')
+        return
+      }
+    }
+    const required = Array.isArray(programDef2?.requiredDocuments) ? programDef2.requiredDocuments : []
+    if (required.length > 0) {
+      const uploadedNames = documents.map((d: any) => d.name.toLowerCase())
+      const missing = required.filter((r: string) => !uploadedNames.some((n: string) => n.includes(r.split(' ')[0].toLowerCase())))
+      if (missing.length > 0) {
+        setApplyError(`Missing required documents: ${missing.join(', ')}`)
+        return
+      }
+    }
+    const documentsPayload = documents.map((d: any) => d.id || d.name)
     const id = addApplication({
       universityId: uni.id,
       universityName: uni.name,
       program: applyForm.program,
       intake: applyForm.intake,
-      documents: documents.map((d) => d.id),
+      documents: documentsPayload,
     })
     setApplyForm({ university: '', program: '', intake: 'September' })
     try {
@@ -143,17 +178,18 @@ export default function ApplyPage() {
           program: applyForm.program,
           intake: applyForm.intake,
           universityId: uni.id,
-          documents: documents.map((d) => d.name),
+          documents: documentsPayload,
+          requiredDocuments: programDef2?.requiredDocuments,
         }),
       })
       const data = await res.json()
       if (res.ok) {
-        setApplySuccess(`Application ${data.id ?? id} submitted to ${uni.name}. You can track its status below.`)
+        setApplySuccess(t('applicationSuccess', { id: data.id ?? id, name: uni.name }))
       } else {
-        setApplySuccess(`Application ${id} saved on this device. ${typeof data.error === 'string' ? data.error : ''}`.trim())
+        setApplySuccess(t('applicationSavedError', { id, error: typeof data.error === 'string' ? data.error : '' }))
       }
     } catch {
-      setApplySuccess(`Application ${id} saved on this device — it will sync to EastLink when you're back online.`)
+      setApplySuccess(t('applicationSavedOffline', { id }))
     }
   }
 
@@ -164,7 +200,7 @@ export default function ApplyPage() {
   }
 
   return (
-    <Layout activeNav="profile">
+    <Layout>
       {/* Hero */}
       <section className="gradient-hero relative overflow-hidden px-6 pb-10 pt-10 text-white">
         <div className="absolute -left-20 -top-20 h-60 w-60 rounded-full bg-white/5 blur-3xl" />
@@ -175,10 +211,10 @@ export default function ApplyPage() {
             Online University Applications
           </div>
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl animate-fade-in-up">
-            One Profile. Many Applications.
+            {t('heroTitle')}
           </h2>
           <p className="max-w-md text-sm text-white/70 animate-fade-in-up delay-100">
-            Create a single profile, upload your documents once, apply to multiple universities, and track every application in one place.
+            {t('heroSubtitle')}
           </p>
         </div>
       </section>
@@ -187,10 +223,10 @@ export default function ApplyPage() {
       <section className="px-4 pt-6">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
-            { icon: 'person_add', title: 'Create Profile', detail: 'Fill in your details once' },
-            { icon: 'upload_file', title: 'Upload Documents', detail: 'Shared across all applications' },
-            { icon: 'send', title: 'Apply to Universities', detail: 'As many as you like' },
-            { icon: 'track_changes', title: 'Track Status', detail: 'Live status updates' },
+            { icon: 'person_add', title: t('stepCreateProfile'), detail: t('stepCreateProfileDetail') },
+            { icon: 'upload_file', title: t('stepUploadDocuments'), detail: t('stepUploadDocumentsDetail') },
+            { icon: 'send', title: t('stepApplyUniversities'), detail: t('stepApplyUniversitiesDetail') },
+            { icon: 'track_changes', title: t('stepTrackStatus'), detail: t('stepTrackStatusDetail') },
           ].map((s, i) => (
             <div key={s.title} className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-4 animate-fade-in-up" style={{ animationDelay: `${0.1 + i * 0.07}s` }}>
               <span className="material-symbols-outlined text-[24px] text-primary-container">{s.icon}</span>
@@ -205,7 +241,7 @@ export default function ApplyPage() {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">person</span>
-          Your Profile
+          {t('profileTitle')}
         </h3>
 
         {profile && !editingProfile ? (
@@ -218,7 +254,7 @@ export default function ApplyPage() {
                 <h4 className="text-base font-bold text-on-surface">{profile.name}</h4>
                 <p className="text-xs text-on-surface-variant">{profile.email}{profile.phone ? ` · ${profile.phone}` : ''}</p>
                 <p className="text-xs text-on-surface-variant">
-                  {profile.country || 'Country not set'} · {profile.field}{profile.examYear ? ` · ${profile.examYear}` : ''}
+                  {profile.country || t('countryNotSet')} · {profile.field}{profile.examYear ? ` · ${profile.examYear}` : ''}
                 </p>
               </div>
               <button
@@ -236,77 +272,77 @@ export default function ApplyPage() {
                 }}
                 className="rounded-xl border border-outline-variant bg-surface px-4 py-2 text-xs font-semibold text-primary transition-all hover:border-primary hover:bg-primary/10"
               >
-                Edit
+                {t('edit')}
               </button>
             </div>
           </div>
         ) : profile && editingProfile ? (
           <form onSubmit={handleSaveProfile} className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 animate-fade-in-up">
             <p className="mb-4 text-sm text-on-surface-variant">
-              Update your profile — your changes apply to all future applications.
+              {t('profileUpdateHint')}
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Full Name *</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('fullName')}</span>
                 <input
                   value={profileForm.name}
                   onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                  placeholder="e.g. Wanjiku Njeri"
+                  placeholder={t('namePlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Email *</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('email')}</span>
                 <input
                   type="email"
                   value={profileForm.email}
                   onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                  placeholder="you@example.com"
+                  placeholder={t('emailPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Phone</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('phone')}</span>
                 <input
                   value={profileForm.phone}
                   onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                  placeholder="+256 7XX XXX XXX"
+                  placeholder={t('phonePlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Home Country</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('homeCountry')}</span>
                 <select
                   value={profileForm.country}
                   onChange={(e) => setProfileForm({ ...profileForm, country: e.target.value })}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 >
-                  <option value="">Select country…</option>
+                  <option value="">{t('selectCountry')}</option>
                   {countryList.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Last School / Institution</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('lastSchool')}</span>
                 <input
                   value={profileForm.highSchool}
                   onChange={(e) => setProfileForm({ ...profileForm, highSchool: e.target.value })}
-                  placeholder="e.g. St. Mary's College"
+                  placeholder={t('schoolPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Exam Year</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('examYear')}</span>
                 <input
                   value={profileForm.examYear}
                   onChange={(e) => setProfileForm({ ...profileForm, examYear: e.target.value })}
-                  placeholder="e.g. 2025"
+                  placeholder={t('yearPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-semibold text-on-surface-variant">Preferred Field of Study</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('fieldOfStudy')}</span>
                 <select
                   value={profileForm.field}
                   onChange={(e) => setProfileForm({ ...profileForm, field: e.target.value })}
@@ -326,84 +362,84 @@ export default function ApplyPage() {
                 type="submit"
                 className="rounded-xl bg-primary px-8 py-3 text-sm font-bold text-on-primary shadow-lg transition-all hover:shadow-xl active:scale-95"
               >
-                Save Changes
+                {t('saveChanges')}
               </button>
               <button
                 type="button"
                 onClick={() => setEditingProfile(false)}
                 className="rounded-xl border border-outline-variant px-6 py-3 text-sm font-semibold text-on-surface-variant transition-all hover:border-primary hover:text-primary"
               >
-                Cancel
+                {t('cancel')}
               </button>
             </div>
           </form>
         ) : (
           <form onSubmit={handleSaveProfile} className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 animate-fade-in-up">
             <p className="mb-4 text-sm text-on-surface-variant">
-              Create your profile once — it will be attached to every university application you make.
+              {t('profileCreateHint')}
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Full Name *</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('fullName')}</span>
                 <input
                   value={profileForm.name}
                   onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                  placeholder="e.g. Wanjiku Njeri"
+                  placeholder={t('namePlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Email *</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('email')}</span>
                 <input
                   type="email"
                   value={profileForm.email}
                   onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                  placeholder="you@example.com"
+                  placeholder={t('emailPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Phone</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('phone')}</span>
                 <input
                   value={profileForm.phone}
                   onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                  placeholder="+256 7XX XXX XXX"
+                  placeholder={t('phonePlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Home Country</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('homeCountry')}</span>
                 <select
                   value={profileForm.country}
                   onChange={(e) => setProfileForm({ ...profileForm, country: e.target.value })}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 >
-                  <option value="">Select country…</option>
+                  <option value="">{t('selectCountry')}</option>
                   {countryList.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Last School / Institution</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('lastSchool')}</span>
                 <input
                   value={profileForm.highSchool}
                   onChange={(e) => setProfileForm({ ...profileForm, highSchool: e.target.value })}
-                  placeholder="e.g. St. Mary's College"
+                  placeholder={t('schoolPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface-variant">Exam Year</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('examYear')}</span>
                 <input
                   value={profileForm.examYear}
                   onChange={(e) => setProfileForm({ ...profileForm, examYear: e.target.value })}
-                  placeholder="e.g. 2025"
+                  placeholder={t('yearPlaceholder')}
                   className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-semibold text-on-surface-variant">Preferred Field of Study</span>
+                <span className="text-xs font-semibold text-on-surface-variant">{t('fieldOfStudy')}</span>
                 <select
                   value={profileForm.field}
                   onChange={(e) => setProfileForm({ ...profileForm, field: e.target.value })}
@@ -422,7 +458,7 @@ export default function ApplyPage() {
               type="submit"
               className="mt-4 rounded-xl bg-primary px-8 py-3 text-sm font-bold text-on-primary shadow-lg transition-all hover:shadow-xl active:scale-95"
             >
-              Save Profile
+              {t('saveProfile')}
             </button>
           </form>
         )}
@@ -433,10 +469,10 @@ export default function ApplyPage() {
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-lg font-bold text-primary">
             <span className="material-symbols-outlined text-accent">folder_shared</span>
-            Document Vault
+            {t('documentsTitle')}
           </h3>
           <span className="rounded-full bg-surface-variant px-3 py-1 text-xs font-semibold text-on-surface-variant">
-            {documents.length} {documents.length === 1 ? 'document' : 'documents'}
+            {t('documentCount', { count: documents.length })}
           </span>
         </div>
 
@@ -449,15 +485,15 @@ export default function ApplyPage() {
           }`}
         >
           <span className={`material-symbols-outlined text-4xl ${dragOver ? 'text-primary' : 'text-on-surface-variant/40'}`}>cloud_upload</span>
-          <p className="text-sm font-semibold text-on-surface">Upload documents once</p>
+          <p className="text-sm font-semibold text-on-surface">{t('uploadOnce')}</p>
           <p className="max-w-xs text-xs text-on-surface-variant">
-            Transcripts, passport, certificates, recommendation letters — shared across every application.
+            {t('uploadTypes')}
           </p>
           <button
             onClick={() => fileInputRef.current?.click()}
             className="mt-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-all hover:shadow-lg active:scale-95"
           >
-            Choose files
+            {t('chooseFiles')}
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={(e) => handleFileChange(e.target.files)} className="hidden" />
         </div>
@@ -480,7 +516,7 @@ export default function ApplyPage() {
                 <button
                   onClick={() => removeDocument(doc.id)}
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant transition-all hover:bg-error-container hover:text-error"
-                  aria-label={`Remove ${doc.name}`}
+                  aria-label={t('removeDoc', { name: doc.name })}
                 >
                   <span className="material-symbols-outlined text-[18px]">delete</span>
                 </button>
@@ -494,33 +530,33 @@ export default function ApplyPage() {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">add_circle</span>
-          Apply to a University
+          {t('applyTitle')}
         </h3>
 
         <form onSubmit={handleSubmitApplication} className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 animate-fade-in-up">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="text-xs font-semibold text-on-surface-variant">University *</span>
+              <span className="text-xs font-semibold text-on-surface-variant">{t('universityRequired')}</span>
               <select
                 value={applyForm.university}
                 onChange={(e) => setApplyForm({ ...applyForm, university: e.target.value, program: '' })}
                 className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
-                <option value="">{profile?.country ? 'Select a university…' : 'Complete your profile to see universities'}</option>
-                {universitiesInCountry.map((u) => (
-                  <option key={u.slug} value={u.slug}>{u.name} — {u.location.city}</option>
+                <option value="">{t('selectUniversity')}</option>
+                {allUniversities.map((u) => (
+                  <option key={u.slug} value={u.slug}>{u.name} — {u.location.city}, {u.location.country}</option>
                 ))}
               </select>
             </label>
             <label className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="text-xs font-semibold text-on-surface-variant">Program *</span>
+              <span className="text-xs font-semibold text-on-surface-variant">{t('programRequired')}</span>
               <select
                 value={applyForm.program}
                 onChange={(e) => setApplyForm({ ...applyForm, program: e.target.value })}
                 disabled={!applyForm.university}
                 className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
               >
-                <option value="">{applyForm.university ? 'Select a program…' : 'Choose a university first'}</option>
+                <option value="">{applyForm.university ? t('selectProgram') : t('chooseUniversityFirst')}</option>
                 {programOptions.map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
@@ -530,7 +566,7 @@ export default function ApplyPage() {
               </select>
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-variant">Intake</span>
+              <span className="text-xs font-semibold text-on-surface-variant">{tUi('intake')}</span>
               <select
                 value={applyForm.intake}
                 onChange={(e) => setApplyForm({ ...applyForm, intake: e.target.value })}
@@ -547,14 +583,14 @@ export default function ApplyPage() {
                 disabled={!profile || documents.length === 0}
                 className="w-full rounded-xl bg-primary px-8 py-3 text-sm font-bold text-on-primary shadow-lg transition-all hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
               >
-                Submit Application
+                {t('submitApplication')}
               </button>
             </div>
           </div>
           {(!profile || documents.length === 0) && (
             <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-surface-variant/60 px-4 py-2.5 text-xs font-medium text-on-surface-variant">
               <span className="material-symbols-outlined text-[16px] text-primary">info</span>
-              {!profile ? 'Create your profile above to enable applications.' : 'Upload at least one document first.'}
+              {!profile ? t('profileRequiredHint') : t('documentRequiredHint')}
             </p>
           )}
         </form>
@@ -574,19 +610,19 @@ export default function ApplyPage() {
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-lg font-bold text-primary">
             <span className="material-symbols-outlined text-accent">track_changes</span>
-            My Applications
+            {t('applicationsTitle')}
           </h3>
           <span className="rounded-full bg-surface-variant px-3 py-1 text-xs font-semibold text-on-surface-variant">
-            {applications.length} {applications.length === 1 ? 'application' : 'applications'}
+            {t('applicationCount', { count: applications.length })}
           </span>
         </div>
 
         {applications.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-container-low px-6 py-14 text-center">
             <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">inbox</span>
-            <p className="text-base font-semibold text-on-surface">No applications yet</p>
+            <p className="text-base font-semibold text-on-surface">{t('noApplications')}</p>
             <p className="max-w-xs text-sm text-on-surface-variant">
-              Use the form above to submit your first application — it will appear here with live status tracking.
+              {t('noApplicationsHint')}
             </p>
           </div>
         ) : (
@@ -616,16 +652,16 @@ export default function ApplyPage() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-on-surface-variant">
-                        {app.program} · {app.intake} intake · {app.documents.length} documents
+                        {t('appDetails', { program: app.program, intake: app.intake, count: app.documents.length })}
                       </p>
                       <p className="mt-0.5 text-[11px] text-on-surface-variant/70">
-                        Submitted {formatDate(app.submittedAt)} · Last update {formatDate(app.updatedAt)} · {app.id}
+                        {t('submittedInfo', { submitted: formatDate(app.submittedAt), updated: formatDate(app.updatedAt), id: app.id })}
                       </p>
                     </div>
                     <button
                       onClick={() => removeApplication(app.id)}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-all hover:bg-error-container hover:text-error"
-                      aria-label="Remove application"
+                      aria-label={t('removeApplication')}
                     >
                       <span className="material-symbols-outlined text-[18px]">delete</span>
                     </button>
@@ -634,10 +670,10 @@ export default function ApplyPage() {
                   {/* Status tracker */}
                   <div className="px-5 py-4">
                     <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                      <span>Status</span>
-                      {app.status === 'Accepted' && <span className="text-secondary">Offer received 🎉</span>}
-                      {app.status === 'Rejected' && <span className="text-error">Not offered a place</span>}
-                      {next && <span>Next: {next}</span>}
+                      <span>{t('status')}</span>
+                      {app.status === 'Accepted' && <span className="text-secondary">{t('offerReceived')}</span>}
+                      {app.status === 'Rejected' && <span className="text-error">{t('notOffered')}</span>}
+                      {next && <span>{t('nextStep', { step: next })}</span>}
                     </div>
                     <div className="flex items-center">
                       {statusOrder.map((s, i) => {
@@ -684,7 +720,7 @@ export default function ApplyPage() {
                           onClick={() => updateStatus(app.id, next)}
                           className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-all hover:shadow-md active:scale-95"
                         >
-                          Advance to “{next}”
+                          {t('advanceTo', { step: next })}
                         </button>
                       )}
                       {app.status !== 'Accepted' && app.status !== 'Rejected' && (
@@ -693,13 +729,13 @@ export default function ApplyPage() {
                             onClick={() => updateStatus(app.id, 'Accepted')}
                             className="rounded-xl bg-secondary/10 px-4 py-2 text-xs font-semibold text-secondary transition-all hover:bg-secondary/20 active:scale-95"
                           >
-                            Mark Accepted
+                            {t('markAccepted')}
                           </button>
                           <button
                             onClick={() => updateStatus(app.id, 'Rejected')}
                             className="rounded-xl bg-error/10 px-4 py-2 text-xs font-semibold text-error transition-all hover:bg-error/20 active:scale-95"
                           >
-                            Mark Rejected
+                            {t('markRejected')}
                           </button>
                         </>
                       )}
@@ -707,7 +743,7 @@ export default function ApplyPage() {
                         href={`/university/${uni?.slug ?? '#'}`}
                         className="rounded-xl border border-outline-variant px-4 py-2 text-xs font-semibold text-on-surface-variant transition-all hover:border-primary hover:text-primary"
                       >
-                        View university
+                        {t('viewUniversity')}
                       </Link>
                     </div>
                   </div>
@@ -721,8 +757,8 @@ export default function ApplyPage() {
       {/* FAB */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
-        aria-label="Scroll to top"
+        className="fixed bottom-24 right-6 z-40 md:hidden flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
+        aria-label={t('scrollToTop')}
       >
         <span className="material-symbols-outlined text-[24px]">keyboard_arrow_up</span>
       </button>

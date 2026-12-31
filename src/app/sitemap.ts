@@ -5,93 +5,85 @@ import { scholarships } from '@/data/scholarships'
 import { visaCountries } from '@/data/visa'
 import { accommodations } from '@/data/accommodations'
 import { news } from '@/data/news'
+import { routing } from '@/i18n/routing'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = 'https://eastlink.education'
+  const base = 'https://eastafricanuniversities.education'
+  const locales = routing.locales as readonly string[]
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: base, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/discover`, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${base}/compare`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/admissions`, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${base}/checker`, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${base}/apply`, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${base}/scholarships`, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${base}/accommodations`, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${base}/payments`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/visa`, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${base}/passport`, changeFrequency: 'weekly', priority: 0.6 },
-    { url: `${base}/prepare`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/safety`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/events`, changeFrequency: 'weekly', priority: 0.6 },
-    { url: `${base}/news`, changeFrequency: 'daily', priority: 0.6 },
-    { url: `${base}/chat`, changeFrequency: 'weekly', priority: 0.5 },
-    { url: `${base}/id`, changeFrequency: 'monthly', priority: 0.4 },
-    { url: `${base}/settings`, changeFrequency: 'monthly', priority: 0.4 },
-    { url: `${base}/about`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${base}/faq`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${base}/contact`, changeFrequency: 'yearly', priority: 0.4 },
-    { url: `${base}/dashboard`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/messages`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/terms`, changeFrequency: 'yearly', priority: 0.2 },
-    { url: `${base}/privacy`, changeFrequency: 'yearly', priority: 0.2 },
-    { url: `${base}/services`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${base}/login`, changeFrequency: 'yearly', priority: 0.2 },
-    { url: `${base}/signup`, changeFrequency: 'yearly', priority: 0.2 },
+  function withLocale(path: string, locale: string): string {
+    return `${base}/${locale}${path}`
+  }
+
+  const staticPaths = [
+    '',
+    '/discover',
+    '/compare',
+    '/admissions',
+    '/checker',
+    '/apply',
+    '/scholarships',
+    '/accommodations',
+    '/payments',
+    '/visa',
+    '/visa/scan',
+    '/passport',
+    '/prepare',
+    '/safety',
+    '/events',
+    '/news',
+    '/chat',
+    '/id',
+    '/settings',
+    '/about',
+    '/faq',
+    '/contact',
+    '/dashboard',
+    '/messages',
+    '/terms',
+    '/privacy',
+    '/services',
+    '/login',
+    '/signup',
   ]
 
-  const countryRoutes: MetadataRoute.Sitemap = countries.map((c) => ({
-    url: `${base}/countries/${c.slug}`,
-    changeFrequency: 'weekly',
-    priority: 0.7,
-  }))
+  const entries: MetadataRoute.Sitemap = []
 
-  const universityRoutes: MetadataRoute.Sitemap = universities.map((u) => ({
-    url: `${base}/university/${u.slug}`,
-    changeFrequency: 'monthly',
-    priority: 0.8,
-    lastModified: new Date(),
-  }))
+  // Generate all static routes for each locale
+  for (const locale of locales) {
+    for (const path of staticPaths) {
+      entries.push({
+        url: withLocale(path, locale),
+        changeFrequency: path === '' ? 'daily' : 'monthly',
+        priority: path === '' ? 1 : path === '/discover' ? 0.9 : 0.5,
+      })
+    }
+  }
 
-  const scholarshipRoutes: MetadataRoute.Sitemap = scholarships.map((s) => ({
-    url: `${base}/scholarships/${s.id}`,
-    changeFrequency: 'monthly',
-    priority: 0.6,
-  }))
+  // Dynamic routes for each locale
+  for (const locale of locales) {
+    for (const c of countries) {
+      entries.push({ url: withLocale(`/countries/${c.slug}`, locale), changeFrequency: 'weekly', priority: 0.7 })
+    }
+    for (const u of universities) {
+      entries.push({ url: withLocale(`/university/${u.slug}`, locale), changeFrequency: 'monthly', priority: 0.8, lastModified: new Date() })
+    }
+    for (const s of scholarships) {
+      entries.push({ url: withLocale(`/scholarships/${s.id}`, locale), changeFrequency: 'monthly', priority: 0.6 })
+    }
+    for (const e of events) {
+      entries.push({ url: withLocale(`/events/${e.id}`, locale), changeFrequency: 'weekly', priority: 0.6 })
+    }
+    for (const n of news) {
+      entries.push({ url: withLocale(`/news/${n.id}`, locale), changeFrequency: 'daily', priority: 0.5, lastModified: new Date() })
+    }
+    for (const v of visaCountries) {
+      entries.push({ url: withLocale(`/visa/${v.slug}`, locale), changeFrequency: 'monthly', priority: 0.6 })
+    }
+    for (const a of accommodations) {
+      entries.push({ url: withLocale(`/accommodations/${a.id}`, locale), changeFrequency: 'monthly', priority: 0.6 })
+    }
+  }
 
-  const eventRoutes: MetadataRoute.Sitemap = events.map((e) => ({
-    url: `${base}/events/${e.id}`,
-    changeFrequency: 'weekly',
-    priority: 0.6,
-  }))
-
-  const newsRoutes: MetadataRoute.Sitemap = news.map((n) => ({
-    url: `${base}/news/${n.id}`,
-    changeFrequency: 'daily',
-    priority: 0.5,
-    lastModified: new Date(),
-  }))
-
-  const visaRoutes: MetadataRoute.Sitemap = visaCountries.map((v) => ({
-    url: `${base}/visa/${v.slug}`,
-    changeFrequency: 'monthly',
-    priority: 0.6,
-  }))
-
-  const accommodationRoutes: MetadataRoute.Sitemap = accommodations.map((a) => ({
-    url: `${base}/accommodations/${a.id}`,
-    changeFrequency: 'monthly',
-    priority: 0.6,
-  }))
-
-  return [
-    ...staticRoutes,
-    ...countryRoutes,
-    ...universityRoutes,
-    ...scholarshipRoutes,
-    ...eventRoutes,
-    ...newsRoutes,
-    ...visaRoutes,
-    ...accommodationRoutes,
-  ]
+  return entries
 }

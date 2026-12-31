@@ -1,20 +1,42 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import dynamic from 'next/dynamic'
+import { Link } from '@/i18n/navigation'
+import { usePathname } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import UniversityDropdown from './UniversityDropdown'
-import SearchAutocomplete from './SearchAutocomplete'
 import LanguageSwitcher from './LanguageSwitcher'
 import ThemeToggle from './ThemeToggle'
+import LogoutButton from './LogoutButton'
+
+const UniversityDropdown = dynamic(() => import('./UniversityDropdown'), {
+  ssr: false,
+  loading: () => <div className="h-10 w-24 animate-pulse rounded-full bg-surface-container-low" />,
+})
+const SearchAutocomplete = dynamic(() => import('./SearchAutocomplete'), {
+  ssr: false,
+  loading: () => <div className="h-11 animate-pulse rounded-xl bg-surface-container-low" />,
+})
 
 export default function TopAppBar() {
   const t = useTranslations('Nav')
+  const tNav = useTranslations('BottomNav')
+  const tUi = useTranslations('Ui')
+  const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
 
+  const desktopTabs = [
+    { key: 'home', label: tNav('home'), href: '/' },
+    { key: 'directory', label: t('directory'), href: '/directory' },
+    { key: 'explore', label: tNav('explore'), href: '/discover' },
+    { key: 'compare', label: tNav('compare'), href: '/compare' },
+    { key: 'profile', label: tNav('profile'), href: '/dashboard' },
+  ]
+
   const menuLinks = [
+    { label: t('directory'), href: '/directory', icon: 'travel_explore' },
     { label: t('about'), href: '/about', icon: 'info' },
     { label: t('services'), href: '/services', icon: 'handshake' },
     { label: t('apply'), href: '/apply', icon: 'edit_note' },
@@ -33,7 +55,6 @@ export default function TopAppBar() {
     { label: t('faq'), href: '/faq', icon: 'help' },
     { label: t('terms'), href: '/terms', icon: 'description' },
     { label: t('privacy'), href: '/privacy', icon: 'lock' },
-    { label: t('login'), href: '/login', icon: 'login' },
     { label: t('admin'), href: '/admin', icon: 'shield' },
   ]
 
@@ -72,9 +93,29 @@ export default function TopAppBar() {
       <Link href="/" className="flex items-center gap-2 group">
         <span className="material-symbols-outlined text-2xl text-primary-container transition-transform duration-300 group-hover:scale-110">school</span>
         <span className="text-xl font-bold tracking-tight text-primary">
-          East<span className="text-primary-container">Link</span>
+          E<span className="text-primary-container">AU</span>
         </span>
       </Link>
+      <nav className="hidden items-center gap-1 md:flex" aria-label={tUi('aria.main')}>
+        {desktopTabs.map((tab) => {
+          const isActive = tab.key === 'home'
+            ? pathname === '/' || pathname === ''
+            : pathname === tab.href
+          return (
+            <Link
+              key={tab.key}
+              href={tab.href}
+              className={`rounded-full px-3.5 py-2 text-sm font-medium transition-all duration-200 ${
+                isActive
+                  ? 'bg-primary-container/20 text-primary'
+                  : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+              }`}
+            >
+              {tab.label}
+            </Link>
+          )
+        })}
+      </nav>
       <div className="flex items-center gap-2" data-menu>
         <UniversityDropdown />
         <LanguageSwitcher />
@@ -87,7 +128,7 @@ export default function TopAppBar() {
               ? 'bg-primary-container text-on-primary shadow-lg'
               : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-container hover:text-on-primary hover:shadow-lg'
           }`}
-          aria-label="Search universities"
+          aria-label={tUi('aria.searchUniversities')}
         >
           <span className="material-symbols-outlined text-2xl">{searchOpen ? 'close' : 'search'}</span>
         </button>
@@ -98,7 +139,7 @@ export default function TopAppBar() {
               ? 'bg-primary-container text-on-primary shadow-lg'
               : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-container hover:text-on-primary hover:shadow-lg'
           }`}
-          aria-label="Menu"
+          aria-label={tUi('aria.menu')}
         >
           <span className="material-symbols-outlined text-2xl">{menuOpen ? 'close' : 'menu'}</span>
         </button>
@@ -119,7 +160,7 @@ export default function TopAppBar() {
 
       {menuOpen && (
         <div
-          className="absolute left-4 right-4 top-full z-50 mt-2 animate-scale-in rounded-2xl border border-outline-variant/50 bg-surface/95 p-2 shadow-2xl backdrop-blur-xl"
+          className="absolute left-4 right-4 top-full z-50 mt-2 animate-scale-in overflow-y-auto overscroll-contain rounded-2xl border border-outline-variant/50 bg-surface/95 p-2 shadow-2xl backdrop-blur-xl max-h-[calc(100dvh-5rem)]"
           data-menu
         >
           {menuLinks.map((l) => (
@@ -133,6 +174,9 @@ export default function TopAppBar() {
               <span className="font-medium">{l.label}</span>
             </Link>
           ))}
+          <div className="mt-1 border-t border-outline-variant/40 pt-1">
+            <LogoutButton onNavigate={() => setMenuOpen(false)} />
+          </div>
         </div>
       )}
     </header>

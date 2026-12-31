@@ -87,6 +87,11 @@ function persist(next: AppSettings) {
 
 export function useAppSettings() {
   const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  )
 
   const update = useCallback((patch: Partial<AppSettings>) => {
     const next = { ...readSettings(), ...patch }
@@ -99,5 +104,5 @@ export function useAppSettings() {
     applySettingsToDom({ ...DEFAULTS })
   }, [])
 
-  return { state, dark: storeSubscribed && isDarkTheme(state), update, reset }
+  return { state, dark: hydrated && isDarkTheme(state), update, reset }
 }

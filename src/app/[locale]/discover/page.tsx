@@ -8,8 +8,10 @@ import Layout from '@/components/Layout'
 import UniversityCard from '@/components/UniversityCard'
 import FilterDropdown from '@/components/FilterDropdown'
 import CountryFlag from '@/components/CountryFlag'
+import CountryName from '@/components/CountryName'
 import { universities, countries } from '@/data/universities'
 import { searchUniversities } from '@/lib/universitySearch'
+import { getCities, getAccreditation } from '@/lib/directory'
 
 export default function DiscoverPage() {
   return (
@@ -22,12 +24,33 @@ export default function DiscoverPage() {
 function DiscoverContent() {
   const t = useTranslations('Discover')
   const ts = useTranslations('Search')
+  const tc = useTranslations('Countries')
+  const tDir = useTranslations('Directory')
   const searchParams = useSearchParams()
   const [selectedCountry, setSelectedCountry] = useState(() => searchParams.get('country') ?? '')
+  const [selectedCity, setSelectedCity] = useState(() => searchParams.get('city') ?? '')
   const [selectedProgram, setSelectedProgram] = useState(() => searchParams.get('program') ?? '')
+  const [selectedOwnership, setSelectedOwnership] = useState(() => searchParams.get('ownership') ?? '')
+  const [selectedAccreditation, setSelectedAccreditation] = useState(() => searchParams.get('accreditation') ?? '')
   const [selectedBudget, setSelectedBudget] = useState('')
   const [selectedDuration, setSelectedDuration] = useState('')
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
+
+  const cityEntries = getCities(selectedCountry || undefined)
+  const cityOptions = [
+    { label: t('allCities'), value: '', icon: 'location_city' },
+    ...cityEntries.map((c) => ({ label: `${c.city} (${c.count})`, value: c.city })),
+  ]
+  const ownershipOptions = [
+    { label: t('allOwnership'), value: '', icon: 'domain' },
+    { label: t('ownershipPublic'), value: 'Public', icon: 'account_balance' },
+    { label: t('ownershipPrivate'), value: 'Private', icon: 'business' },
+  ]
+  const accreditationOptions = [
+    { label: t('anyAccreditation'), value: '', icon: 'verified_user' },
+    { label: t('accredited'), value: 'Accredited', icon: 'task_verified' },
+    { label: t('provisional'), value: 'Provisional', icon: 'hourglass_top' },
+  ]
 
   const programOptions = [
     { label: t('allPrograms'), value: '', icon: 'school' },
@@ -43,24 +66,24 @@ function DiscoverContent() {
 
   const countryOptions = [
     { label: t('allCountries'), value: '', icon: 'public' },
-    ...countries.map((c) => ({ label: c.name, value: c.slug, icon: c.icon })),
+    ...countries.map((c) => ({ label: tc(c.slug), value: c.slug, icon: c.icon })),
   ]
 
   const budgetOptions = [
     { label: t('anyBudget'), value: '', icon: 'payments' },
-    { label: 'Under $500/yr', value: '0-500', icon: 'payments' },
-    { label: '$500 - $1,000/yr', value: '500-1000', icon: 'payments' },
-    { label: '$1,000 - $2,000/yr', value: '1000-2000', icon: 'payments' },
-    { label: '$2,000 - $5,000/yr', value: '2000-5000', icon: 'payments' },
-    { label: '$5,000+/yr', value: '5000+', icon: 'payments' },
+    { label: t('under500'), value: '0-500', icon: 'payments' },
+    { label: t('500to1k'), value: '500-1000', icon: 'payments' },
+    { label: t('1kto2k'), value: '1000-2000', icon: 'payments' },
+    { label: t('2kto5k'), value: '2000-5000', icon: 'payments' },
+    { label: t('over5k'), value: '5000+', icon: 'payments' },
   ]
 
   const durationOptions = [
     { label: t('anyDuration'), value: '', icon: 'schedule' },
-    { label: '3 years (Bachelor)', value: '3', icon: 'schedule' },
-    { label: '4 years (Bachelor)', value: '4', icon: 'schedule' },
-    { label: '5 years (Bachelor)', value: '5', icon: 'schedule' },
-    { label: '6 years (Medicine)', value: '6', icon: 'schedule' },
+    { label: t('3yr'), value: '3', icon: 'schedule' },
+    { label: t('4yr'), value: '4', icon: 'schedule' },
+    { label: t('5yr'), value: '5', icon: 'schedule' },
+    { label: t('6yr'), value: '6', icon: 'schedule' },
   ]
 
   let filtered = [...universities]
@@ -68,6 +91,18 @@ function DiscoverContent() {
   if (selectedCountry) {
     const countryName = countries.find((c) => c.slug === selectedCountry)?.name
     if (countryName) filtered = filtered.filter((u) => u.location.country === countryName)
+  }
+
+  if (selectedCity) {
+    filtered = filtered.filter((u) => u.location.city === selectedCity)
+  }
+
+  if (selectedOwnership === 'Public' || selectedOwnership === 'Private') {
+    filtered = filtered.filter((u) => u.type === selectedOwnership)
+  }
+
+  if (selectedAccreditation === 'Accredited' || selectedAccreditation === 'Provisional') {
+    filtered = filtered.filter((u) => getAccreditation(u).status === selectedAccreditation)
   }
 
   if (selectedProgram) {
@@ -94,7 +129,10 @@ function DiscoverContent() {
 
   const hasCriteria = searchQuery.trim() !== '' ||
     selectedCountry !== '' ||
+    selectedCity !== '' ||
     selectedProgram !== '' ||
+    selectedOwnership !== '' ||
+    selectedAccreditation !== '' ||
     selectedBudget !== '' ||
     selectedDuration !== ''
 
@@ -109,19 +147,47 @@ function DiscoverContent() {
           <p className="max-w-sm text-sm text-white/70 animate-fade-in-up delay-100">
             {t('subtitle', { count: countries.length })}
           </p>
+          <Link
+            href="/directory"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-all hover:bg-white/25 animate-fade-in-up delay-150"
+          >
+            <span className="material-symbols-outlined text-[14px]">folder_open</span>
+            {tDir('openDirectory')}
+          </Link>
         </div>
       </section>
 
       {/* Sticky Filter Bar */}
       <section className="sticky top-[60px] z-30 border-b border-outline-variant/30 bg-surface/80 py-3 backdrop-blur-xl">
-        <div className="flex gap-2 px-4 animate-fade-in">
+        <div className="flex gap-2 overflow-x-auto px-4 pb-1 animate-fade-in hide-scrollbar">
           <FilterDropdown
             label={t('allCountries')}
             icon="public"
             options={countryOptions}
-            selected={selectedCountry ? countries.find((c) => c.slug === selectedCountry)?.name : undefined}
-            onSelect={setSelectedCountry}
+            selected={selectedCountry ? tc(selectedCountry) : undefined}
+            onSelect={(v) => { setSelectedCountry(v); setSelectedCity('') }}
             flagFor={(value) => countries.find((c) => c.slug === value)?.name ?? ''}
+          />
+          <FilterDropdown
+            label={t('allCities')}
+            icon="location_city"
+            options={cityOptions}
+            selected={selectedCity || undefined}
+            onSelect={setSelectedCity}
+          />
+          <FilterDropdown
+            label={t('allOwnership')}
+            icon="domain"
+            options={ownershipOptions}
+            selected={selectedOwnership ? (selectedOwnership === 'Public' ? t('ownershipPublic') : t('ownershipPrivate')) : undefined}
+            onSelect={setSelectedOwnership}
+          />
+          <FilterDropdown
+            label={t('anyAccreditation')}
+            icon="verified_user"
+            options={accreditationOptions}
+            selected={selectedAccreditation ? (selectedAccreditation === 'Accredited' ? t('accredited') : t('provisional')) : undefined}
+            onSelect={setSelectedAccreditation}
           />
           <FilterDropdown
             label={t('allPrograms')}
@@ -168,7 +234,7 @@ function DiscoverContent() {
           </p>
         ) : (
           <p className="text-xs font-medium text-on-surface-variant animate-fade-in-up delay-200">
-            Start typing a search or pick a filter to find universities.
+            {t('startHint')}
           </p>
         )}
 
@@ -185,7 +251,7 @@ function DiscoverContent() {
               }`}
             >
               <CountryFlag country={c.name} className="h-3.5 w-[21px]" />
-              {c.name}
+              <CountryName country={c.name} />
             </Link>
           ))}
         </div>
@@ -195,9 +261,9 @@ function DiscoverContent() {
           <div className="flex flex-col items-center gap-5 rounded-2xl bg-surface-container-low px-6 py-16 text-center">
             <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">travel_explore</span>
             <div className="flex flex-col gap-1">
-              <p className="text-base font-semibold text-on-surface">Find your university</p>
+              <p className="text-base font-semibold text-on-surface">{t('emptyTitle')}</p>
               <p className="max-w-sm text-sm text-on-surface-variant">
-                Search by name, city, or program above, or use the filters to narrow down the {universities.length} universities in our database.
+                {t('emptyDesc', { count: universities.length })}
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -230,7 +296,7 @@ function DiscoverContent() {
             <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">search_off</span>
             <p className="text-base font-medium text-on-surface-variant">{t('noResults')}</p>
             <button
-              onClick={() => { setSelectedCountry(''); setSelectedProgram(''); setSelectedBudget(''); setSelectedDuration(''); setSearchQuery('') }}
+              onClick={() => { setSelectedCountry(''); setSelectedCity(''); setSelectedProgram(''); setSelectedOwnership(''); setSelectedAccreditation(''); setSelectedBudget(''); setSelectedDuration(''); setSearchQuery('') }}
               className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-all hover:shadow-lg"
             >
               {t('resetFilters')}
@@ -242,8 +308,8 @@ function DiscoverContent() {
       {/* FAB */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
-        aria-label="Scroll to top"
+        className="fixed bottom-24 right-6 z-40 md:hidden flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
+        aria-label={t('scrollTop')}
       >
         <span className="material-symbols-outlined text-[24px]">keyboard_arrow_up</span>
       </button>

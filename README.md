@@ -1,4 +1,4 @@
-# EastLink University Finder
+# East African Universities (EAU)
 
 A multilingual Next.js platform helping students across East Africa **discover, compare, and apply** to universities — with admissions guidance, visa & passport tools, scholarships (with a profile-matching engine), pre-departure preparation, safety information, and a student dashboard.
 
@@ -62,7 +62,9 @@ Copy `.env.example` to `.env.local` and fill in what you need:
 | `AUTH_SECRET`  | yes\*    | Signs session cookies. **Must be changed in production** — the app refuses to run with the default value when `NODE_ENV=production`. |
 | `BLOB_READ_WRITE_TOKEN` | no† | When set, server persistence uses **Vercel Blob** instead of local files. Required for Vercel deployments (added automatically by Vercel when you attach Blob storage). |
 | `PAYMENT_PROVIDER` | no   | `mock` (default) — the only provider wired in currently. |
-| `NOTIFY_PROVIDER`  | no   | `file` (default) — writes notification records to `storage/notifications`. `console` logs instead. |
+| `NOTIFY_PROVIDER`  | no   | `file` (default) — writes notification records to `storage/notifications`. `console` logs instead. **`smtp` sends real email** via the SMTP vars below and auto-forwards new applications to the university's admissions address. |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | no | SMTP credentials for `NOTIFY_PROVIDER=smtp`. Works with Resend (`smtp.resend.com`, port 465) or SendGrid (`smtp.sendgrid.net`, port 587). |
+| `AUTH_TRUST_HOST` | no   | `true` on Vercel/Render/Railway — derives the app origin from the request instead of `AUTH_URL`. |
 
 \* Required in production. The dev default is insecure by design.
 † No Blob token locally → JSON files; no Blob token on Vercel → in-memory fallback so the app still runs (data resets on cold start).
@@ -109,6 +111,25 @@ Vitest + React Testing Library (jsdom). Test suites cover:
 
 Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests, and a production build on every push and pull request.
 
+## Deployment
+
+The app is a standard Next.js project — deployable on Vercel (recommended), Render, or Railway. Checklist:
+
+1. **Push to GitHub**, import the repo on Vercel (`npm run build` / `npm start` preset is auto-detected).
+2. **Set environment variables** in the Vercel project dashboard (Settings → Environment Variables):
+   - `AUTH_SECRET` — `openssl rand -base64 32` (required; the app refuses to start with the default in production)
+   - `AUTH_TRUST_HOST=true`
+   - `ADMIN_EMAIL=admin@eastafricanuniversities.education`, `ADMIN_PASSWORD=EAU@Admin2026`
+   - `NOTIFY_PROVIDER=smtp` + `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (see Email below)
+   - `BLOB_READ_WRITE_TOKEN` — attached automatically when you add **Vercel Blob Storage**; without it data resets on cold start
+3. **Google OAuth for production:** in Google Cloud Console → Credentials, add an OAuth 2.0 Web Client with authorized redirect URIs:
+   - `https://eastafricanuniversities.education/api/auth/callback/google`
+   - `http://localhost:3000/api/auth/callback/google` (keep for local dev)
+   Put the new client ID/secret into `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`. Repeat for Facebook/LinkedIn if you configure those providers.
+4. **Domain:** point `eastafricanuniversities.education` DNS at Vercel (A record `76.76.21.21` or the CNAME your Vercel dashboard gives you) and add it in the project's Domains settings. `sitemap.xml`/`robots.txt` already reference this domain.
+5. **Email:** any SMTP provider works. With Resend, use `smtp.resend.com`, port `465`, username `resend`, password your API key. Then send a test application — the student gets a confirmation email and the university's admissions office gets the forwarded application automatically.
+6. **After deploy:** run the audit smoke tests (`node C:\Users\willa\AppData\Local\Temp\opencode\i18n-check.js`, `href-check.js`) against the production URL and complete one logged-in browser pass (apply → payment → admin outbox).
+
 ## Roadmap
 
 - [x] Storage abstraction layer — typed repositories on `fileStore` with local-file, Vercel Blob, and in-memory backends
@@ -119,7 +140,8 @@ Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workfl
 - [x] Tests (Vitest + RTL), CI workflow, npm scripts
 - [x] Observability (`src/lib/logger.ts`) + `AUTH_SECRET` production hardening
 - [ ] Integrate a real payment provider behind `src/lib/payments.ts` (e.g., M-Pesa Daraja, Stripe)
-- [ ] Connect a real notification transport behind `src/lib/notify.ts` (Resend, SMTP, or SMS gateway)
+- [x] Connect a real email transport behind `src/lib/notify.ts` (SMTP — Resend/SendGrid compatible; `file`/`console` still available)
+- [ ] SMS gateway behind `src/lib/notify.ts` (SMS remains queued records only)
 - [ ] Translate page content into the 6 locales (nav & UI chrome are already localized)
 - [ ] Real messaging transport for Chat (`AiChat`, `PeerChat` are simulated)
 - [ ] Connect application status to real university systems (currently self-managed by students)
@@ -127,7 +149,8 @@ Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workfl
 ## Known Limitations
 
 - **Payments** are a mocked prototype (M-Pesa/card UI with a simulated gateway).
-- **Email/SMS** notifications write records to the store (local file / Blob). Connect a provider in `src/lib/notify.ts`.
+- **Email** uses SMTP when `NOTIFY_PROVIDER=smtp` (real delivery + university auto-forward); default `file` still only writes records.
+- **SMS** is queued records only — no SMS gateway connected.
 - **Content is English-only** — page content is not yet translated to the 6 locales.
 - **Chat** is simulated; no real messaging transport yet.
 - **Application status** is self-managed by the student.
@@ -135,4 +158,4 @@ Run with `npm test` (`npm run test:watch` while developing). CI (`.github/workfl
 
 ## License
 
-Proprietary. © EastLink Education.
+Proprietary. © East African Universities Education.

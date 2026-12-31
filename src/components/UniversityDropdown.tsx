@@ -6,10 +6,13 @@ import { Link } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { universities, countries, getFeaturedUniversities } from '@/data/universities'
 import CountryFlag from './CountryFlag'
+import CountryName from './CountryName'
 import { searchUniversities } from '@/lib/universitySearch'
+import { useDataTr } from './DataI18nProvider'
 
 export default function UniversityDropdown() {
   const t = useTranslations('Search')
+  const td = useDataTr()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const ref = useRef<HTMLDivElement>(null)
@@ -107,16 +110,16 @@ export default function UniversityDropdown() {
                         <span className="material-symbols-outlined text-[18px]">school</span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-on-surface">{u.name}</span>
+                        <span className="block truncate text-sm font-semibold text-on-surface">{td(u.name)}</span>
                         <span className="block truncate text-xs text-on-surface-variant">
                           <CountryFlag country={u.location.country} className="mr-1 h-3 w-[18px] align-[-2px]" />
-                          {u.location.city}, {u.location.country}
+                          {td(u.location.city)}, <CountryName country={u.location.country} />
                         </span>
                       </span>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         u.type === 'Private' ? 'bg-accent/15 text-accent' : 'bg-primary/10 text-primary'
                       }`}>
-                        {u.type}
+                        {td(u.type)}
                       </span>
                     </Link>
                   ))}
@@ -151,7 +154,7 @@ export default function UniversityDropdown() {
                       className="flex items-center gap-2 rounded-xl bg-surface-container-low px-2.5 py-2 transition-colors hover:bg-surface-variant"
                     >
                       <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
-                      <span className="truncate text-xs font-medium text-on-surface">{u.name}</span>
+                      <span className="truncate text-xs font-medium text-on-surface">{td(u.name)}</span>
                     </Link>
                   ))}
                 </div>
@@ -170,7 +173,7 @@ export default function UniversityDropdown() {
                         className="group flex flex-col items-center gap-1 rounded-xl border border-outline-variant/30 px-2 py-3 text-center transition-all hover:border-accent/40 hover:bg-accent/5"
                       >
                         <CountryFlag country={c.name} className="h-5 w-[30px] transition-transform group-hover:scale-110" />
-                        <span className="w-full truncate text-[11px] font-semibold text-on-surface">{c.name}</span>
+                        <span className="w-full truncate text-[11px] font-semibold text-on-surface"><CountryName country={c.name} /></span>
                         <span className="text-[10px] font-medium text-on-surface-variant/70">{unis.length} {t('unis')}</span>
                       </Link>
                     )

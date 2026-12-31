@@ -91,7 +91,7 @@ export default function CheckerPage() {
     (nationality ? 1 : 0) + (countryName ? 1 : 0) + (universityId ? 1 : 0) + (courseKey ? 1 : 0)
 
   return (
-    <Layout activeNav="explore">
+    <Layout>
       {/* Hero */}
       <section className="gradient-hero relative overflow-hidden px-6 pb-10 pt-10 text-white">
         <div className="absolute -left-20 -top-20 h-60 w-60 rounded-full bg-white/5 blur-3xl" />

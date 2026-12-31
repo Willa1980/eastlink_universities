@@ -4,13 +4,15 @@ import { notFound } from 'next/navigation'
 import Layout from '@/components/Layout'
 import { accommodations, getAccommodationById, photoSceneMeta, type AccommodationType } from '@/data/accommodations'
 import CountryFlag from '@/components/CountryFlag'
+import { getTranslations } from 'next-intl/server'
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params
+export async function generateMetadata({ params }: { params: Promise<{ id: string; locale: string }> }): Promise<Metadata> {
+  const { id, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'AccommodationDetail' })
   const acc = getAccommodationById(id)
-  if (!acc) return { title: 'Accommodation Not Found' }
+  if (!acc) return { title: t('notFound') }
   return {
-    title: `${acc.name} | EastLink University Finder`,
+    title: t('metaTitle', { name: acc.name }),
     description: `${acc.name} — ${acc.type} near ${acc.universityName}. ${acc.rentLocal} · ${acc.distanceLabel}.`,
   }
 }
@@ -31,8 +33,9 @@ const typeIcon: Record<AccommodationType, string> = {
   'University Residence': 'school',
 }
 
-export default async function AccommodationDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function AccommodationDetail({ params }: { params: Promise<{ id: string; locale: string }> }) {
+  const { id, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'AccommodationDetail' })
   const acc = getAccommodationById(id)
   if (!acc) notFound()
 
@@ -42,7 +45,7 @@ export default async function AccommodationDetail({ params }: { params: Promise<
   const others = similar.length > 0 ? similar : accommodations.filter((a) => a.id !== acc.id).slice(0, 3)
 
   return (
-    <Layout activeNav="explore">
+    <Layout>
       {/* Hero */}
       <section className="gradient-hero relative overflow-hidden px-6 pb-14 pt-10 text-white">
         <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
@@ -53,7 +56,7 @@ export default async function AccommodationDetail({ params }: { params: Promise<
             className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 backdrop-blur-sm transition-all hover:bg-white/20"
           >
             <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-            All Accommodation
+            {t('allAccommodation')}
           </Link>
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
@@ -69,7 +72,7 @@ export default async function AccommodationDetail({ params }: { params: Promise<
               {acc.verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-3 py-1 text-xs font-medium text-on-secondary-fixed">
                   <span className="material-symbols-outlined text-[14px]">verified</span>
-                  Verified
+                  {t('verified')}
                 </span>
               )}
             </div>
@@ -82,9 +85,9 @@ export default async function AccommodationDetail({ params }: { params: Promise<
             </p>
           </div>
           <div className="rounded-2xl bg-white/10 p-5 backdrop-blur-md">
-            <div className="text-xs text-white/60">Monthly Rent</div>
+            <div className="text-xs text-white/60">{t('monthlyRent')}</div>
             <div className="text-2xl font-bold text-accent">{acc.rentLocal}</div>
-            <div className="mt-0.5 text-xs text-white/60">≈ USD {acc.rentUSD} / month</div>
+            <div className="mt-0.5 text-xs text-white/60">{t('usdPerMonth', { value: acc.rentUSD })}</div>
           </div>
         </div>
       </section>
@@ -113,36 +116,36 @@ export default async function AccommodationDetail({ params }: { params: Promise<
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="animate-scale-in delay-100 rounded-2xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/20">
             <span className="material-symbols-outlined text-accent">near_me</span>
-            <div className="mt-1 text-lg font-bold text-primary">Distance</div>
+            <div className="mt-1 text-lg font-bold text-primary">{t('distance')}</div>
             <div className="text-sm text-on-surface-variant">{acc.distanceLabel}</div>
           </div>
           <div className="animate-scale-in delay-200 rounded-2xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/20">
             <span className="material-symbols-outlined text-accent">payments</span>
-            <div className="mt-1 text-lg font-bold text-primary">Monthly Rent</div>
+            <div className="mt-1 text-lg font-bold text-primary">{t('monthlyRent')}</div>
             <div className="text-sm text-on-surface-variant">{acc.rentLocal}</div>
           </div>
           <div className="animate-scale-in delay-300 rounded-2xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/20">
             <span className="material-symbols-outlined text-accent">bed</span>
-            <div className="mt-1 text-lg font-bold text-primary">Rooms</div>
+            <div className="mt-1 text-lg font-bold text-primary">{t('rooms')}</div>
             <div className="text-sm text-on-surface-variant">{acc.rooms}</div>
           </div>
           <div className="animate-scale-in delay-400 rounded-2xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/20">
             <span className="material-symbols-outlined text-accent">star</span>
             <div className="mt-1 text-lg font-bold text-primary">{acc.rating.toFixed(1)}</div>
-            <div className="text-sm text-on-surface-variant">Student rating</div>
+            <div className="text-sm text-on-surface-variant">{t('studentRating')}</div>
           </div>
         </div>
       </section>
 
       {/* About */}
       <section className="animate-fade-in-up delay-200 px-4 pt-6">
-        <h2 className="mb-3 text-lg font-bold text-primary">About This Place</h2>
+        <h2 className="mb-3 text-lg font-bold text-primary">{t('aboutTitle')}</h2>
         <p className="text-base leading-relaxed text-on-surface-variant">{acc.description}</p>
       </section>
 
       {/* Facilities */}
       <section className="animate-fade-in-up delay-300 px-4 pt-6">
-        <h2 className="mb-3 text-lg font-bold text-primary">Facilities</h2>
+        <h2 className="mb-3 text-lg font-bold text-primary">{t('facilities')}</h2>
         <div className="grid grid-cols-2 gap-3">
           {acc.facilities.map((f) => (
             <div key={f} className="flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm ring-1 ring-outline-variant/20">
@@ -157,7 +160,7 @@ export default async function AccommodationDetail({ params }: { params: Promise<
 
       {/* Contact */}
       <section id="contact" className="animate-fade-in-up delay-400 px-4 pt-6">
-        <h2 className="mb-3 text-lg font-bold text-primary">Contact & Booking</h2>
+        <h2 className="mb-3 text-lg font-bold text-primary">{t('contactBooking')}</h2>
         <div className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/20">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-brand-a to-brand-b text-lg font-bold text-white">
@@ -165,7 +168,7 @@ export default async function AccommodationDetail({ params }: { params: Promise<
             </span>
             <div>
               <p className="text-sm font-bold text-on-surface">{acc.contact.name}</p>
-              <p className="text-xs text-on-surface-variant">Property contact · {acc.city}, {acc.country}</p>
+              <p className="text-xs text-on-surface-variant">{t('propertyContact', { city: acc.city, country: acc.country })}</p>
             </div>
           </div>
           <div className="mt-4 flex flex-col gap-2">
@@ -180,14 +183,14 @@ export default async function AccommodationDetail({ params }: { params: Promise<
           </div>
           <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-on-surface-variant">
             <span className="material-symbols-outlined text-[16px] text-primary">info</span>
-            Reach out directly for viewing appointments, deposit details and availability for your intake.
+            {t('contactHint')}
           </p>
         </div>
       </section>
 
       {/* Similar */}
       <section className="animate-fade-in-up px-4 pb-8 pt-6">
-        <h2 className="mb-3 text-lg font-bold text-primary">More Options Nearby</h2>
+        <h2 className="mb-3 text-lg font-bold text-primary">{t('moreOptions')}</h2>
         <div className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar">
           {others.map((o) => (
             <Link

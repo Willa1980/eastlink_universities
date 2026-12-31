@@ -4,7 +4,7 @@ import { Link } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 
 interface BottomNavProps {
-  active: 'home' | 'explore' | 'saved' | 'compare' | 'profile'
+  active?: 'home' | 'explore' | 'saved' | 'compare' | 'profile'
 }
 
 export default function BottomNav({ active }: BottomNavProps) {
@@ -12,13 +12,14 @@ export default function BottomNav({ active }: BottomNavProps) {
 
   const tabs = [
     { key: 'home' as const, label: t('home'), icon: 'home', href: '/' },
+    { key: 'directory' as const, label: t('directory'), icon: 'travel_explore', href: '/directory' },
     { key: 'explore' as const, label: t('explore'), icon: 'explore', href: '/discover' },
     { key: 'saved' as const, label: t('saved'), icon: 'bookmark', href: '/dashboard' },
     { key: 'compare' as const, label: t('compare'), icon: 'compare_arrows', href: '/compare' },
     { key: 'profile' as const, label: t('profile'), icon: 'person', href: '/dashboard' },
   ]
   return (
-    <nav className="fixed bottom-0 z-50 flex w-full items-center justify-around rounded-t-2xl border-t border-outline-variant/50 bg-surface/90 px-2 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-2 shadow-[0_-8px_30px_-4px_rgba(0,0,0,0.08)] backdrop-blur-xl">
+    <nav className="fixed bottom-0 z-50 flex w-full items-center justify-around rounded-t-2xl border-t border-outline-variant/50 bg-surface/90 px-2 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-2 shadow-[0_-8px_30px_-4px_rgba(0,0,0,0.08)] backdrop-blur-xl md:hidden">
       {tabs.map((tab) => {
         const isActive = tab.key === active
         return (

@@ -1,15 +1,20 @@
 import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
 import Layout from '@/components/Layout'
 import PassportContent from './passport-content'
 
-export const metadata: Metadata = {
-  title: 'Passport & Travel Document Checker | EastLink',
-  description: 'Check passport validity, entry requirements, required travel documents and renewal rules for studying in East Africa.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'Passport' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
 
 export default function PassportPage() {
   return (
-    <Layout activeNav="explore">
+    <Layout>
       <PassportContent />
     </Layout>
   )

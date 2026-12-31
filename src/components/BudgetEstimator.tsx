@@ -1,21 +1,26 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { countries, universities } from '@/data/universities'
 import { getLivingCost, getCountryLivingCost, getAverageRentForCity } from '@/data/livingCosts'
 import { convert, formatMoney, currencyForCountry } from '@/data/currency'
 import CountryFlag from '@/components/CountryFlag'
+import CountryName from '@/components/CountryName'
+import { useDataTr } from '@/components/DataI18nProvider'
 
 type AccType = 'Hostel' | 'University Residence' | 'Apartment'
 
-const accTypes: { label: AccType; icon: string; blurb: string }[] = [
-  { label: 'Hostel', icon: 'bunk_bed', blurb: 'Budget shared/single rooms' },
-  { label: 'University Residence', icon: 'apartment', blurb: 'Campus-managed housing' },
-  { label: 'Apartment', icon: 'villa', blurb: 'Private self-contained units' },
+const accTypes: { label: AccType; icon: string; labelKey: string; blurbKey: string }[] = [
+  { label: 'Hostel', icon: 'bunk_bed', labelKey: 'hostel', blurbKey: 'hostelBlurb' },
+  { label: 'University Residence', icon: 'apartment', labelKey: 'residence', blurbKey: 'residenceBlurb' },
+  { label: 'Apartment', icon: 'villa', labelKey: 'apartment', blurbKey: 'apartmentBlurb' },
 ]
 
 export default function BudgetEstimator() {
+  const t = useTranslations('Ui.budget')
+  const td = useDataTr()
   const [country, setCountry] = useState('Kenya')
   const [uniSlug, setUniSlug] = useState('')
   const [accType, setAccType] = useState<AccType>('University Residence')
@@ -70,12 +75,12 @@ export default function BudgetEstimator() {
               <span className="material-symbols-outlined text-[22px]">payments</span>
             </span>
             <div>
-              <h3 className="font-headline-sm text-headline-sm text-primary">Build Your Budget</h3>
-              <p className="text-xs text-on-surface-variant">Tuition + accommodation + living costs per year.</p>
+              <h3 className="font-headline-sm text-headline-sm text-primary">{t('title')}</h3>
+              <p className="text-xs text-on-surface-variant">{t('subtitle')}</p>
             </div>
           </div>
 
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">Country</label>
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('country')}</label>
           <div className="mb-4 flex flex-wrap gap-2">
             {countries.map((c) => (
               <button
@@ -88,40 +93,40 @@ export default function BudgetEstimator() {
                 }`}
               >
                 <span>{c.flag}</span>
-                {c.name}
+                <CountryName country={c.name} />
               </button>
             ))}
           </div>
 
-          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">University</label>
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('university')}</label>
           <select
             value={uni?.slug ?? ''}
             onChange={(e) => setUniSlug(e.target.value)}
             className="mb-4 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm font-semibold text-on-surface outline-none focus:border-primary"
           >
             {countryUnis.map((u) => (
-              <option key={u.slug} value={u.slug}>{u.name}</option>
+              <option key={u.slug} value={u.slug}>{td(u.name)}</option>
             ))}
           </select>
 
-          <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">Accommodation Type</label>
+          <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">{t('accommodationType')}</label>
           <div className="grid grid-cols-3 gap-2">
-            {accTypes.map((t) => (
+            {accTypes.map((a) => (
               <button
-                key={t.label}
-                onClick={() => setAccType(t.label)}
+                key={a.label}
+                onClick={() => setAccType(a.label)}
                 className={`rounded-xl border p-3 text-center transition-all active:scale-95 ${
-                  accType === t.label
+                  accType === a.label
                     ? 'border-primary bg-primary/10 shadow-md'
                     : 'border-outline-variant bg-surface hover:border-primary/50'
                 }`}
               >
-                <span className={`material-symbols-outlined block text-[22px] ${accType === t.label ? 'text-primary' : 'text-on-surface-variant'}`}>{t.icon}</span>
-                <span className={`mt-1 block text-[11px] font-semibold ${accType === t.label ? 'text-primary' : 'text-on-surface-variant'}`}>{t.label}</span>
+                <span className={`material-symbols-outlined block text-[22px] ${accType === a.label ? 'text-primary' : 'text-on-surface-variant'}`}>{a.icon}</span>
+                <span className={`mt-1 block text-[11px] font-semibold ${accType === a.label ? 'text-primary' : 'text-on-surface-variant'}`}>{t(a.labelKey)}</span>
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-on-surface-variant">{accTypes.find((t) => t.label === accType)?.blurb}</p>
+          <p className="mt-2 text-xs text-on-surface-variant">{t(accTypes.find((a) => a.label === accType)?.blurbKey ?? 'hostelBlurb')}</p>
         </div>
       </div>
 
@@ -132,31 +137,31 @@ export default function BudgetEstimator() {
             <div className="gradient-hero rounded-2xl p-6 text-white shadow-xl">
               <div className="flex items-center gap-2 text-sm text-white/80">
                 <CountryFlag country={uni.location.country} className="h-3.5 w-[21px]" />
-                {uni.name} · {breakdown.city}
+                {td(uni.name)} · {td(breakdown.city)}
               </div>
               <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-white/60">Est. cost per year</div>
+                  <div className="text-xs uppercase tracking-wider text-white/60">{t('estPerYear')}</div>
                   <div className="text-3xl font-bold gold-glow">{formatMoney(breakdown.total, 'USD')}</div>
                 </div>
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-white/60">Per month</div>
+                  <div className="text-xs uppercase tracking-wider text-white/60">{t('perMonth')}</div>
                   <div className="text-lg font-bold text-white/90">≈ {formatMoney(breakdown.monthly, 'USD')}</div>
                 </div>
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-white/60">Local currency / yr</div>
+                  <div className="text-xs uppercase tracking-wider text-white/60">{t('localPerYear')}</div>
                   <div className="text-lg font-bold text-white/90">≈ {formatMoney(convert(breakdown.total, 'USD', breakdown.localCode), breakdown.localCode)}</div>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5 shadow-lg backdrop-blur-sm">
-              <h4 className="mb-4 font-headline-sm text-headline-sm text-primary">Where it goes</h4>
+              <h4 className="mb-4 font-headline-sm text-headline-sm text-primary">{t('whereItGoes')}</h4>
               <div className="space-y-3">
                 {[
-                  { label: 'Tuition & fees', value: breakdown.tuition, color: 'bg-[#D4A853]', icon: 'school' },
-                  { label: 'Accommodation (12 mo)', value: breakdown.accommodation, color: 'bg-primary', icon: 'home_work' },
-                  { label: 'Living costs (12 mo)', value: breakdown.living, color: 'bg-primary-container', icon: 'restaurant' },
+                  { label: t('tuition'), value: breakdown.tuition, color: 'bg-[#D4A853]', icon: 'school' },
+                  { label: t('accommodation12'), value: breakdown.accommodation, color: 'bg-primary', icon: 'home_work' },
+                  { label: t('living12'), value: breakdown.living, color: 'bg-primary-container', icon: 'restaurant' },
                 ].map((row) => {
                   const pct = Math.round((row.value / breakdown.total) * 100)
                   return (
@@ -177,7 +182,7 @@ export default function BudgetEstimator() {
               </div>
               <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-on-surface-variant">
                 <span className="material-symbols-outlined text-[14px] text-primary-container">info</span>
-                Estimates combine average university tuition, typical {breakdown.city} rent for a {accType.toLowerCase()}, and average living costs. Visa fees, flights and insurance are not included.
+                {t('note', { city: td(breakdown.city), acc: t(accTypes.find((a) => a.label === accType)?.labelKey ?? 'hostel') })}
               </p>
             </div>
 
@@ -186,7 +191,7 @@ export default function BudgetEstimator() {
               className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-a to-brand-b px-4 py-3 text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:brightness-110 active:scale-[0.98]"
             >
               <span className="material-symbols-outlined text-[18px]">school</span>
-              View {uni.name} details
+              {t('viewDetails', { name: td(uni.name) })}
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </Link>
           </>

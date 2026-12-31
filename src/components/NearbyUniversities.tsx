@@ -7,6 +7,8 @@ import { universities } from '@/data/universities'
 import { getCoordsFor, getCurrentPosition, haversineKm, type LatLng } from '@/lib/location'
 import { useAppSettings } from '@/lib/useAppSettings'
 import CountryFlag from './CountryFlag'
+import CountryName from './CountryName'
+import { useDataTr } from './DataI18nProvider'
 
 interface NearResult {
   id: string
@@ -22,6 +24,7 @@ type Status = 'idle' | 'locating' | 'ready' | 'unavailable'
 
 export default function NearbyUniversities() {
   const t = useTranslations('Nearby')
+  const td = useDataTr()
   const { update } = useAppSettings()
   const [status, setStatus] = useState<Status>('idle')
   const [results, setResults] = useState<NearResult[]>([])
@@ -107,10 +110,10 @@ export default function NearbyUniversities() {
               className="card-hover flex items-center gap-3 rounded-xl border border-outline-variant/20 bg-surface/70 p-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-on-surface">{r.name}</p>
+                <p className="truncate text-sm font-semibold text-on-surface">{td(r.name)}</p>
                 <p className="flex items-center gap-1.5 text-xs text-on-surface-variant">
                   <CountryFlag country={r.country} className="h-3 w-[18px]" />
-                  {r.city}, {r.country}
+                  {td(r.city)}, <CountryName country={r.country} />
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">

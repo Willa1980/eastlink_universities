@@ -2,18 +2,27 @@
 
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
 import Layout from '@/components/Layout'
 import CountryFlag from '@/components/CountryFlag'
 import { getVisaCountry, visaCountries } from '@/data/visa'
+import VisaFeeButton from '@/components/VisaFeeButton'
+
+function parseFeeAmount(amount?: string): number | null {
+  if (!amount) return null
+  const m = amount.match(/\d+/)
+  return m ? Number(m[0]) : null
+}
 
 export default function VisaCountryContent({ slug }: { slug: string }) {
+  const t = useTranslations('VisaCountry')
   const visa = getVisaCountry(slug)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   if (!visa) return null
 
   return (
-    <Layout activeNav="explore">
+    <Layout>
       {/* Hero */}
       <section className="gradient-hero relative overflow-hidden px-6 pb-10 pt-10 text-white">
         <div className="absolute -left-20 -top-20 h-60 w-60 rounded-full bg-white/5 blur-3xl" />
@@ -24,7 +33,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
             className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 backdrop-blur-sm transition-all hover:bg-white/20"
           >
             <span className="material-symbols-outlined text-[14px]">arrow_back</span>
-            All visa guides
+            {t('allVisaGuides')}
           </Link>
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
@@ -32,7 +41,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
             </span>
             <div>
               <h2 className="text-2xl font-bold tracking-tight md:text-3xl animate-fade-in-up">
-                Study Visa — {visa.name}
+                {t('studyVisaTitle', { name: visa.name })}
               </h2>
               <p className="text-sm text-white/70 animate-fade-in-up delay-100">{visa.visaName}</p>
             </div>
@@ -46,23 +55,23 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 animate-fade-in-up">
           <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
             <span className="material-symbols-outlined text-[20px] text-primary-container">badge</span>
-            <span className="text-xs text-on-surface-variant">Visa Type</span>
+            <span className="text-xs text-on-surface-variant">{t('visaType')}</span>
             <span className="text-sm font-bold text-on-surface">{visa.visaName}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
             <span className="material-symbols-outlined text-[20px] text-primary-container">hourglass_top</span>
-            <span className="text-xs text-on-surface-variant">Processing Time</span>
+            <span className="text-xs text-on-surface-variant">{t('processingTime')}</span>
             <span className="text-sm font-bold text-on-surface">{visa.processingTime}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
             <span className="material-symbols-outlined text-[20px] text-primary-container">attach_money</span>
-            <span className="text-xs text-on-surface-variant">Fees From</span>
+            <span className="text-xs text-on-surface-variant">{t('feesFrom')}</span>
             <span className="text-sm font-bold text-on-surface">{visa.fees[0]?.amount ?? '—'}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-4">
             <span className="material-symbols-outlined text-[20px] text-primary-container">flight_takeoff</span>
-            <span className="text-xs text-on-surface-variant">Visa Required</span>
-            <span className="text-sm font-bold text-on-surface">{visa.visaRequired ? 'Yes' : 'No'}</span>
+            <span className="text-xs text-on-surface-variant">{t('visaRequired')}</span>
+            <span className="text-sm font-bold text-on-surface">{visa.visaRequired ? t('yes') : t('no')}</span>
           </div>
         </div>
       </section>
@@ -71,7 +80,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">rule</span>
-          Visa Requirements
+          {t('visaRequirements')}
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {visa.requirements.map((r, i) => (
@@ -96,7 +105,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">format_list_numbered</span>
-          How to Apply
+          {t('howToApply')}
         </h3>
         <div className="flex flex-col gap-3">
           {visa.steps.map((s, i) => (
@@ -117,7 +126,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">folder_open</span>
-          Required Documents
+          {t('requiredDocuments')}
         </h3>
         <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
           <ul className="flex flex-col gap-3">
@@ -138,7 +147,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">payments</span>
-          Visa Fees
+          {t('visaFees')}
         </h3>
         <div className="flex flex-col gap-3">
           {visa.fees.map((f) => (
@@ -150,6 +159,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
               <span className="shrink-0 rounded-xl bg-accent/15 px-3 py-1.5 text-sm font-bold text-primary">{f.amount}</span>
             </div>
           ))}
+          <VisaFeeButton amountLabel={visa.fees[0]?.amount ?? '—'} amountUSD={parseFeeAmount(visa.fees[0]?.amount)} />
         </div>
       </section>
 
@@ -157,7 +167,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">refresh</span>
-          Visa Renewal
+          {t('visaRenewal')}
         </h3>
         <div className="flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
           <span className="material-symbols-outlined mt-0.5 text-[20px] text-primary-container">sync_alt</span>
@@ -170,7 +180,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
         <section className="px-4 pt-8">
           <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
             <span className="material-symbols-outlined text-accent">domain_verification</span>
-            Residence Permit
+            {t('residencePermit')}
           </h3>
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
@@ -178,7 +188,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
               <p className="text-sm leading-relaxed text-on-surface-variant">{visa.residencePermit.summary}</p>
             </div>
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
-              <h4 className="mb-3 text-sm font-bold text-on-surface">How to get it</h4>
+              <h4 className="mb-3 text-sm font-bold text-on-surface">{t('howToGetIt')}</h4>
               <ol className="flex flex-col gap-3">
                 {visa.residencePermit.steps.map((s, i) => (
                   <li key={s} className="flex items-start gap-3 text-sm text-on-surface">
@@ -191,7 +201,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
               </ol>
             </div>
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-outline-variant/20 bg-surface/60 px-5 py-4">
-              <p className="text-sm font-semibold text-on-surface">Typical fee</p>
+              <p className="text-sm font-semibold text-on-surface">{t('typicalFee')}</p>
               <span className="rounded-xl bg-accent/15 px-3 py-1.5 text-sm font-bold text-primary">{visa.residencePermit.cost}</span>
             </div>
           </div>
@@ -203,7 +213,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
         <section className="px-4 pt-8">
           <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
             <span className="material-symbols-outlined text-accent">gavel</span>
-            Immigration Rules
+            {t('immigrationRules')}
           </h3>
           <ul className="flex flex-col gap-3 rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
             {visa.immigrationRules.map((r) => (
@@ -222,7 +232,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">link</span>
-          Online Application Links
+          {t('onlineLinks')}
         </h3>
         <div className="flex flex-col gap-3">
           {visa.links.map((l) => (
@@ -250,7 +260,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">support_agent</span>
-          Immigration Office Contacts
+          {t('immigrationContacts')}
         </h3>
         <div className="flex flex-col gap-3">
           {visa.immigrationContacts.map((c) => (
@@ -269,7 +279,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">account_balance</span>
-          Embassy Locations
+          {t('embassyLocations')}
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {visa.embassies.map((e) => (
@@ -289,7 +299,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       <section className="px-4 pt-8">
         <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-primary">
           <span className="material-symbols-outlined text-accent">help</span>
-          {visa.name} Visa FAQs
+          {t('faqsTitle', { name: visa.name })}
         </h3>
         <div className="flex flex-col gap-3">
           {visa.faq.map((f, i) => {
@@ -316,7 +326,7 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
 
       {/* Other countries */}
       <section className="px-4 py-8">
-        <h3 className="mb-4 text-lg font-bold text-primary">Other Countries</h3>
+        <h3 className="mb-4 text-lg font-bold text-primary">{t('otherCountries')}</h3>
         <div className="flex flex-wrap gap-2">
           {visaCountries
             .filter((c) => c.slug !== visa.slug)
@@ -336,8 +346,8 @@ export default function VisaCountryContent({ slug }: { slug: string }) {
       {/* FAB */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
-        aria-label="Scroll to top"
+        className="fixed bottom-24 right-6 z-40 md:hidden flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
+        aria-label={t('scrollToTop')}
       >
         <span className="material-symbols-outlined text-[24px]">keyboard_arrow_up</span>
       </button>

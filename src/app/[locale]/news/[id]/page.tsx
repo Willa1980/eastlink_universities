@@ -4,18 +4,20 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import Layout from '@/components/Layout'
 import { getNewsById, news, newsCategories } from '@/data/news'
+import { getTranslations } from 'next-intl/server'
 
 function readTime(content: string[]) {
   const words = content.join(' ').split(/\s+/).length
   return Math.max(3, Math.round(words / 200))
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params
+export async function generateMetadata({ params }: { params: Promise<{ id: string; locale: string }> }): Promise<Metadata> {
+  const { id, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'NewsDetail' })
   const article = getNewsById(id)
-  if (!article) return { title: 'Article Not Found' }
+  if (!article) return { title: t('notFound') }
   return {
-    title: `${article.title} | EastLink News`,
+    title: `${article.title} | East African Universities News`,
     description: article.excerpt,
   }
 }
@@ -24,8 +26,9 @@ export function generateStaticParams() {
   return news.map((a) => ({ id: a.id }))
 }
 
-export default async function NewsDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function NewsDetail({ params }: { params: Promise<{ id: string; locale: string }> }) {
+  const { id, locale } = await params
+  const t = await getTranslations({ locale, namespace: 'NewsDetail' })
   const article = getNewsById(id)
   if (!article) notFound()
 
@@ -33,7 +36,7 @@ export default async function NewsDetail({ params }: { params: Promise<{ id: str
   const related = news.filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3)
 
   return (
-    <Layout activeNav="explore">
+    <Layout>
       <div className="relative h-72 w-full overflow-hidden md:h-96">
         <Image src={article.image} alt={article.title} fill sizes="100vw" className="object-cover" priority />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
@@ -70,7 +73,7 @@ export default async function NewsDetail({ params }: { params: Promise<{ id: str
           </span>
           <span className="flex items-center gap-1.5 font-mono text-label-caps text-on-surface-variant">
             <span className="material-symbols-outlined text-[16px]" style={{ color: meta.tone }}>schedule</span>
-            {readTime(article.content)} min read
+            {t('minRead', { count: readTime(article.content) })}
           </span>
           <span className="ml-auto flex items-center gap-1.5 font-mono text-label-caps text-on-surface-variant">
             <span className="material-symbols-outlined text-[16px]" style={{ color: meta.tone }}>campaign</span>
@@ -98,26 +101,22 @@ export default async function NewsDetail({ params }: { params: Promise<{ id: str
         <div className="gradient-hero mx-auto max-w-2xl rounded-2xl p-6 text-center text-white shadow-xl animate-fade-in-up delay-100">
           <span className="inline-flex items-center gap-1.5 font-label-caps text-label-caps uppercase tracking-wider text-accent">
             <span className="material-symbols-outlined text-[16px]">rocket_launch</span>
-            Take the next step
+            {t('nextStepBadge')}
           </span>
-          <h3 className="mt-2 font-headline-sm text-headline-sm text-balance">
-            Ready to find the university that fits you?
-          </h3>
-          <p className="mx-auto mt-1 max-w-md font-body-md text-body-md text-white/70">
-            Compare programmes, check admission requirements and apply to universities across East Africa.
-          </p>
+          <h3 className="mt-2 font-headline-sm text-headline-sm text-balance">{t('ctaTitle')}</h3>
+          <p className="mx-auto mt-1 max-w-md font-body-md text-body-md text-white/70">{t('ctaBody')}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link
               href="/checker"
               className="inline-block rounded-xl bg-accent px-7 py-3 font-label-caps text-label-caps font-bold uppercase tracking-wider text-primary shadow-lg transition-all duration-300 hover:shadow-xl hover:brightness-110 active:scale-[0.98]"
             >
-              Check requirements
+              {t('checkRequirements')}
             </Link>
             <Link
               href="/discover"
               className="inline-block rounded-xl border border-white/30 bg-white/10 px-7 py-3 font-label-caps text-label-caps font-bold uppercase tracking-wider text-white backdrop-blur-sm transition-all duration-300 hover:bg-white/20 active:scale-[0.98]"
             >
-              Browse universities
+              {t('browseUniversities')}
             </Link>
           </div>
         </div>
@@ -126,9 +125,9 @@ export default async function NewsDetail({ params }: { params: Promise<{ id: str
       {related.length > 0 && (
         <section className="px-4 pb-24">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-headline-sm text-headline-sm text-primary">More in {meta.label}</h3>
+            <h3 className="font-headline-sm text-headline-sm text-primary">{t('moreIn', { label: meta.label })}</h3>
             <Link href="/news" className="flex items-center gap-1 font-label-caps text-label-caps font-semibold uppercase tracking-wider transition-colors hover:text-primary" style={{ color: meta.tone }}>
-              View all
+              {t('viewAll')}
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </Link>
           </div>
@@ -145,7 +144,7 @@ export default async function NewsDetail({ params }: { params: Promise<{ id: str
                 </div>
                 <div className="p-4">
                   <p className="mb-1 font-mono text-label-caps uppercase tracking-wider" style={{ color: meta.tone }}>
-                    {r.date} · {readTime(r.content)} min
+                    {r.date} · {t('min', { count: readTime(r.content) })}
                   </p>
                   <h4 className="font-headline-sm text-[17px] leading-snug text-primary line-clamp-2">{r.title}</h4>
                 </div>

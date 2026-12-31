@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
 import type { Scholarship } from '@/data/scholarships'
 
 interface FormState {
@@ -44,6 +45,7 @@ const COUNTRY_OPTIONS = [
 ]
 
 export default function ScholarshipsContent() {
+  const t = useTranslations('AdminScholarships')
   const [rows, setRows] = useState<Scholarship[]>([])
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -95,13 +97,13 @@ export default function ScholarshipsContent() {
             body: JSON.stringify(payload),
           })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Save failed')
+      if (!res.ok) throw new Error(data.error || t('saveFailed'))
       setForm(EMPTY_FORM)
       setEditingId(null)
-      setNotice(editingId ? 'Scholarship updated.' : 'Scholarship created and now live on /scholarships.')
+      setNotice(editingId ? t('updatedNotice') : t('createdNotice'))
       void load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Save failed')
+      setError(e instanceof Error ? e.message : t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -129,7 +131,7 @@ export default function ScholarshipsContent() {
   }
 
   const remove = async (id: string) => {
-    if (!window.confirm('Delete this scholarship?')) return
+    if (!window.confirm(t('deleteConfirm'))) return
     const res = await fetch(`/api/admin/scholarships?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (res.ok) void load()
   }
@@ -138,12 +140,12 @@ export default function ScholarshipsContent() {
     <div className="flex flex-col gap-5 px-4 py-6 pb-16">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-primary">Manage Scholarships</h1>
-          <p className="text-xs text-on-surface-variant">Create and edit scholarships that appear on the public finder.</p>
+          <h1 className="text-xl font-bold text-primary">{t('title')}</h1>
+          <p className="text-xs text-on-surface-variant">{t('subtitle')}</p>
         </div>
         <Link href="/admin" className="inline-flex items-center gap-1 rounded-xl bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-on-surface-variant transition-all hover:text-primary">
           <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-          Admin
+          {t('adminBack')}
         </Link>
       </div>
 
@@ -153,64 +155,64 @@ export default function ScholarshipsContent() {
       {/* Form */}
       <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 p-5">
         <h2 className="text-sm font-bold text-on-surface">
-          {editingId ? 'Edit scholarship' : 'Add a new scholarship'}
+          {editingId ? t('editTitle') : t('addTitle')}
           {editingId && (
             <button onClick={() => { setEditingId(null); setForm(EMPTY_FORM) }} className="ml-3 text-xs font-semibold text-primary hover:underline">
-              Cancel edit
+              {t('cancelEdit')}
             </button>
           )}
         </h2>
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Field label="Name *"><input value={form.name} onChange={set('name')} className={inputCls} /></Field>
-          <Field label="Provider *"><input value={form.provider} onChange={set('provider')} className={inputCls} /></Field>
-          <Field label="Award value *"><input value={form.amount} onChange={set('amount')} placeholder="Full Tuition" className={inputCls} /></Field>
-          <Field label="Amount USD"><input type="number" min={0} value={form.amountUSD} onChange={set('amountUSD')} className={inputCls} /></Field>
-          <Field label="Funding">
+          <Field label={t('fieldName')}><input value={form.name} onChange={set('name')} className={inputCls} /></Field>
+          <Field label={t('fieldProvider')}><input value={form.provider} onChange={set('provider')} className={inputCls} /></Field>
+          <Field label={t('fieldAwardValue')}><input value={form.amount} onChange={set('amount')} placeholder="Full Tuition" className={inputCls} /></Field>
+          <Field label={t('fieldAmountUSD')}><input type="number" min={0} value={form.amountUSD} onChange={set('amountUSD')} className={inputCls} /></Field>
+          <Field label={t('fieldFunding')}>
             <select value={form.funding} onChange={set('funding')} className={inputCls}>
               <option>Fully-funded</option>
               <option>Partial</option>
             </select>
           </Field>
-          <Field label="Source">
+          <Field label={t('fieldSource')}>
             <select value={form.source} onChange={set('source')} className={inputCls}>
               <option>Government</option><option>University</option><option>NGO</option><option>International</option>
             </select>
           </Field>
-          <Field label="Country">
+          <Field label={t('fieldCountry')}>
             <select value={form.country} onChange={set('country')} className={inputCls}>
               {COUNTRY_OPTIONS.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
-          <Field label="Degree">
+          <Field label={t('fieldDegree')}>
             <select value={form.degree} onChange={set('degree')} className={inputCls}>
               {['Bachelor', 'Master', 'PhD', 'Diploma'].map((d) => <option key={d}>{d}</option>)}
             </select>
           </Field>
-          <Field label="Min GPA"><input value={form.gpaMin} onChange={set('gpaMin')} className={inputCls} /></Field>
-          <Field label="Deadline (label)"><input value={form.deadline} onChange={set('deadline')} placeholder="May 15" className={inputCls} /></Field>
-          <Field label="Deadline (date)"><input type="date" value={form.deadlineDate} onChange={set('deadlineDate')} className={inputCls} /></Field>
-          <Field label="Apply link"><input value={form.applyLink} onChange={set('applyLink')} className={inputCls} /></Field>
+          <Field label={t('fieldMinGpa')}><input value={form.gpaMin} onChange={set('gpaMin')} className={inputCls} /></Field>
+          <Field label={t('fieldDeadlineLabel')}><input value={form.deadline} onChange={set('deadline')} placeholder="May 15" className={inputCls} /></Field>
+          <Field label={t('fieldDeadlineDate')}><input type="date" value={form.deadlineDate} onChange={set('deadlineDate')} className={inputCls} /></Field>
+          <Field label={t('fieldApplyLink')}><input value={form.applyLink} onChange={set('applyLink')} className={inputCls} /></Field>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Field label="Description"><textarea rows={3} value={form.description} onChange={set('description')} className={inputCls} /></Field>
-          <Field label="Eligibility"><textarea rows={3} value={form.eligibility} onChange={set('eligibility')} className={inputCls} /></Field>
+          <Field label={t('fieldDescription')}><textarea rows={3} value={form.description} onChange={set('description')} className={inputCls} /></Field>
+          <Field label={t('fieldEligibility')}><textarea rows={3} value={form.eligibility} onChange={set('eligibility')} className={inputCls} /></Field>
         </div>
         <button
           onClick={save}
           disabled={busy || !form.name || !form.provider || !form.amount}
           className="mt-4 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-on-primary transition-all hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? 'Saving…' : editingId ? 'Save changes' : 'Add scholarship'}
+          {busy ? t('saving') : editingId ? t('saveChanges') : t('addScholarship')}
         </button>
       </div>
 
       {/* List */}
       <div className="flex flex-col gap-3">
-        <p className="text-xs font-medium text-on-surface-variant">{rows.length} custom scholarship{rows.length === 1 ? '' : 's'} on the platform.</p>
+        <p className="text-xs font-medium text-on-surface-variant">{t('rowsCount', { count: rows.length })}</p>
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest px-6 py-14 text-center">
             <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">workspace_premium</span>
-            <p className="text-sm font-medium text-on-surface-variant">No custom scholarships yet. Add one above.</p>
+            <p className="text-sm font-medium text-on-surface-variant">{t('emptyList')}</p>
           </div>
         ) : (
           rows.map((s) => (
@@ -226,11 +228,11 @@ export default function ScholarshipsContent() {
               <div className="mt-3 flex gap-2">
                 <button onClick={() => startEdit(s)} className="flex items-center gap-1 rounded-xl bg-primary/10 px-3.5 py-2 text-xs font-semibold text-primary transition-all hover:bg-primary/20 active:scale-95">
                   <span className="material-symbols-outlined text-[15px]">edit</span>
-                  Edit
+                  {t('edit')}
                 </button>
                 <button onClick={() => remove(s.id)} className="flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold text-error transition-all hover:bg-error/10 active:scale-95">
                   <span className="material-symbols-outlined text-[15px]">delete</span>
-                  Delete
+                  {t('delete')}
                 </button>
               </div>
             </div>

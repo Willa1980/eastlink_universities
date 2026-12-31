@@ -4,13 +4,34 @@ import { addPayment, listPayments } from '@/lib/paymentStore'
 import { universities } from '@/data/universities'
 import { logger } from '@/lib/logger'
 import { sendNotification } from '@/lib/notify'
+import { isDarajaEnabled } from '@/lib/daraja'
+import { enforceRateLimit, RATE_LIMITS } from '@/lib/apiSecurity'
+import { getApiUser, isAdminUser } from '@/lib/apiAuth'
 
 export async function GET() {
+  const user = await getApiUser()
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   const payments = await listPayments()
-  return NextResponse.json({ payments: payments.slice(0, 20) })
+  const visible = isAdminUser(user)
+    ? payments
+    : payments.filter(
+        (p) =>
+          (p as { payerUserId?: string }).payerUserId === user.id ||
+          (!(p as { payerUserId?: string }).payerUserId &&
+            p.payerEmail?.toLowerCase() === user.email.toLowerCase()),
+      )
+  return NextResponse.json({ payments: visible.slice(0, 20), darajaEnabled: isDarajaEnabled() })
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = enforceRateLimit(req, RATE_LIMITS.payment)
+  if (blocked) return blocked
+  const user = await getApiUser()
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   try {
     const body = await req.json()
     const purpose = typeof body.purpose === 'string' ? body.purpose.trim() : ''
@@ -36,6 +57,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unknown university. Remove it or pick one from the list.' }, { status: 400 })
     }
 
+    // When Daraja is enabled and method is mpesa, redirect to the STK push route.
+    if (method === 'mpesa' && isDarajaEnabled()) {
+      return NextResponse.json({
+        redirect: '/api/payments/daraja/stkpush',
+        message: 'Use the /api/payments/daraja/stkpush endpoint for M-Pesa payments.',
+      }, { status: 303 })
+    }
+
     // Simulated gateway: create intent, "charge", confirm.
     const intent = createPaymentIntent({
       purpose,
@@ -49,14 +78,15 @@ export async function POST(req: NextRequest) {
 
     await addPayment({
       ...paid,
-      payerEmail: email || undefined,
-      payerName: name || undefined,
+      payerEmail: email || user.email || undefined,
+      payerName: name || user.name || undefined,
+      payerUserId: user.id,
     })
 
     await sendNotification({
       channel: 'email',
-      to: email || 'student@eastlink.africa',
-      subject: `Receipt ${paid.reference} — EastLink`,
+      to: email || 'student@eastafricanuniversities.education',
+      subject: `Receipt ${paid.reference} — East African Universities`,
       body: [
         `Your payment of $${paid.amountUSD} for "${paid.purpose}" via ${method.toUpperCase()} is confirmed.`,
         `Reference: ${paid.reference}.`,

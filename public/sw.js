@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eastlink-v1'
+const CACHE_NAME = 'eau-v2'
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.png', '/icon.svg', '/fonts/material-symbols-outlined.woff2']
 
 self.addEventListener('install', (event) => {
@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
 })
 
 self.addEventListener('push', (event) => {
-  let title = 'EastLink'
+  let title = 'East African Universities'
   let body = ''
   let url = '/'
   try {

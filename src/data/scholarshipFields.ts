@@ -16,7 +16,7 @@ export const FIELD_LABELS: Record<FieldId, string> = {
 export const scholarshipFields: Record<string, FieldId[]> = {
   'mastercard-foundation': ALL_FIELDS,
   'helb-loan': ALL_FIELDS,
-  'eastlink-award': ALL_FIELDS,
+  'eau-award': ALL_FIELDS,
   'reb-scholarship': ALL_FIELDS,
   'heslb-loan': ALL_FIELDS,
   'ethiopian-moe': ALL_FIELDS,

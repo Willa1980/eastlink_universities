@@ -679,7 +679,8 @@ export const visaCountries: VisaCountry[] = [
 ];
 
 export function getVisaCountry(slug: string): VisaCountry | undefined {
-  return visaCountries.find((v) => v.slug === slug)
+  const key = slug.trim().toLowerCase()
+  return visaCountries.find((v) => v.slug.toLowerCase() === key || v.name.toLowerCase() === key)
 }
 
 export const visaFaqs: { q: string; a: string }[] = [

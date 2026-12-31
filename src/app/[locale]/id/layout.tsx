@@ -1,9 +1,14 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata: Metadata = {
-  title: 'Digital Student ID | EastLink University Finder',
-  description: 'Your scannable EastLink student credential with QR code, profile and application reference.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'StudentId' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
 
 export default function StudentIdLayout({ children }: { children: ReactNode }) {

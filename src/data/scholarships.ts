@@ -39,6 +39,7 @@ export const scholarships: Scholarship[] = [
     description: 'Comprehensive scholarship covering full tuition, accommodation, living expenses, and mentorship for academically talented but economically disadvantaged students across Africa.',
     eligibility: 'Open to young Africans with strong academic records and demonstrated financial need.',
     applyLink: 'https://mastercardfdn.org/all/scholars/',
+    image: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'helb-loan',
@@ -56,11 +57,12 @@ export const scholarships: Scholarship[] = [
     description: 'Government-sponsored loan and bursary program for Kenyan students pursuing undergraduate degrees at accredited institutions.',
     eligibility: 'Kenyan citizens enrolled in or applying to accredited institutions.',
     applyLink: 'https://www.helb.co.ke',
+    image: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=1200&auto=format&fit=crop',
   },
   {
-    id: 'eastlink-award',
-    name: 'EastLink Regional Excellence Award',
-    provider: 'EastLink Education',
+    id: 'eau-award',
+    name: 'East African Universities Regional Excellence Award',
+    provider: 'East African Universities Education',
     amount: '50% Tuition Discount',
     amountUSD: 5000,
     funding: 'Partial',
@@ -73,6 +75,7 @@ export const scholarships: Scholarship[] = [
     description: 'Award recognizing outstanding academic achievement and leadership potential among East African students.',
     eligibility: 'East African students with strong academic and leadership records.',
     applyLink: '/contact',
+    image: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'reb-scholarship',
@@ -90,6 +93,7 @@ export const scholarships: Scholarship[] = [
     description: 'Full scholarship for Rwandan students demonstrating exceptional academic performance and financial need.',
     eligibility: 'Rwandan citizens who have completed A-level with strong grades.',
     applyLink: 'https://www.reb.gov.rw',
+    image: 'https://images.unsplash.com/photo-1562774053-701939374585?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'heslb-loan',
@@ -107,6 +111,7 @@ export const scholarships: Scholarship[] = [
     description: 'Covers tuition, accommodation, and living expenses for Tanzanian students in approved higher education institutions.',
     eligibility: 'Tanzanian citizens admitted to approved higher learning institutions.',
     applyLink: 'https://www.heslb.go.tz',
+    image: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'ethiopian-moe',
@@ -124,6 +129,7 @@ export const scholarships: Scholarship[] = [
     description: 'Full scholarship including tuition, accommodation, and airfare for EAC students to study at Ethiopian universities.',
     eligibility: 'EAC nationals with strong academic performance applying to Ethiopian institutions.',
     applyLink: 'https://www.moe.gov.et',
+    image: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'chevening',
@@ -141,6 +147,7 @@ export const scholarships: Scholarship[] = [
     description: 'Flagship UK government scholarship for future leaders, covering one-year master\u2019s programmes at UK universities.',
     eligibility: 'Open to students from East Africa with a bachelor\u2019s degree and strong leadership potential.',
     applyLink: 'https://www.chevening.org/scholarship/',
+    image: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'daad',
@@ -158,6 +165,7 @@ export const scholarships: Scholarship[] = [
     description: 'Fully-funded scholarships for postgraduate study and research in Germany across a wide range of disciplines.',
     eligibility: 'Graduates from developing countries including East Africa.',
     applyLink: 'https://www.daad.de/en/',
+    image: 'https://images.unsplash.com/photo-1513258496099-48168024aec0?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'aaif',
@@ -175,6 +183,7 @@ export const scholarships: Scholarship[] = [
     description: 'Partial tuition support for high-achieving African students pursuing studies in STEM and social sciences.',
     eligibility: 'African students with outstanding academic records and community impact.',
     applyLink: 'https://www.africanachievers.org',
+    image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'uganda-nc-he',
@@ -192,6 +201,7 @@ export const scholarships: Scholarship[] = [
     description: 'Partial tuition support for Ugandan students admitted to public universities in priority fields.',
     eligibility: 'Ugandan citizens with strong A-level results.',
     applyLink: 'https://www.unche.or.ug',
+    image: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'makerere-merit',
@@ -209,6 +219,7 @@ export const scholarships: Scholarship[] = [
     description: 'Full tuition scholarship awarded to top performing students admitted to Makerere University.',
     eligibility: 'Students with exceptional A-level results admitted to Makerere.',
     applyLink: 'https://www.mak.ac.ug',
+    image: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'uon-vice-chancellor',
@@ -226,6 +237,7 @@ export const scholarships: Scholarship[] = [
     description: 'Merit-based full tuition award for top-performing students joining the University of Nairobi.',
     eligibility: 'Applicants with exceptional grades and leadership potential.',
     applyLink: 'https://www.uonbi.ac.ke',
+    image: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'strathmore-equity',
@@ -243,6 +255,7 @@ export const scholarships: Scholarship[] = [
     description: 'Scholarship partnership offering full tuition and mentorship to academically talented students from disadvantaged backgrounds.',
     eligibility: 'Kenyan students with strong academics and financial need.',
     applyLink: 'https://www.strathmore.edu',
+    image: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'wfp-somalia',
@@ -260,6 +273,7 @@ export const scholarships: Scholarship[] = [
     description: 'Living stipend for students from food-insecure regions in Somalia to support continued higher education.',
     eligibility: 'Somali students from underserved communities.',
     applyLink: 'https://www.wfp.org',
+    image: 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'ur-merit',
@@ -277,6 +291,7 @@ export const scholarships: Scholarship[] = [
     description: 'Merit scholarship awarded to outstanding students admitted to the University of Rwanda.',
     eligibility: 'Students with top academic performance.',
     applyLink: 'https://www.ur.ac.rw',
+    image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'iom-migration',
@@ -294,6 +309,7 @@ export const scholarships: Scholarship[] = [
     description: 'Education grant supporting migrant and displaced students from the East African region.',
     eligibility: 'Migrant, refugee, and displaced students in East Africa.',
     applyLink: 'https://www.iom.int',
+    image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'burundi-gov',
@@ -311,6 +327,7 @@ export const scholarships: Scholarship[] = [
     description: 'State-funded bursary for top-performing Burundian students in science and technology fields.',
     eligibility: 'Burundian citizens with strong national exam results.',
     applyLink: 'https://www.mesrs.gov.bi',
+    image: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'ford-foundation',
@@ -328,6 +345,7 @@ export const scholarships: Scholarship[] = [
     description: 'Fellowship for graduate study supporting emerging leaders working on social justice issues in Africa.',
     eligibility: 'Graduate applicants with a commitment to social change.',
     applyLink: 'https://www.fordfoundation.org',
+    image: 'https://images.unsplash.com/photo-1592280771190-3e2e4d571952?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'south-sudan-moe',
@@ -345,6 +363,7 @@ export const scholarships: Scholarship[] = [
     description: 'Government scholarship supporting South Sudanese students at home and regionally.',
     eligibility: 'South Sudanese citizens with strong secondary results.',
     applyLink: 'https://www.mohest-ss.org',
+    image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'drc-gov',
@@ -362,6 +381,7 @@ export const scholarships: Scholarship[] = [
     description: 'State bursary for Congolese students admitted to public universities in priority disciplines.',
     eligibility: 'Congolese citizens with strong national exam results.',
     applyLink: 'https://www.minesu.gouv.cd',
+    image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'aau-moe',
@@ -379,6 +399,7 @@ export const scholarships: Scholarship[] = [
     description: 'Research grant supporting postgraduate students at Addis Ababa University in thesis-based programmes.',
     eligibility: 'Enrolled postgraduate students at AAU.',
     applyLink: 'https://www.aau.edu.et',
+    image: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'muhas-female',
@@ -396,6 +417,7 @@ export const scholarships: Scholarship[] = [
     description: 'Scholarship supporting female students pursuing health science degrees at MUHAS.',
     eligibility: 'Female applicants to health science programmes at MUHAS.',
     applyLink: 'https://www.muhas.ac.tz',
+    image: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'africa-bridge',
@@ -413,6 +435,7 @@ export const scholarships: Scholarship[] = [
     description: 'Fully-funded doctoral fellowship for African researchers in agriculture, health, and engineering.',
     eligibility: 'African graduates with strong research proposals.',
     applyLink: 'https://www.africabridge.org',
+    image: 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'ug-trust',
@@ -430,6 +453,7 @@ export const scholarships: Scholarship[] = [
     description: 'Partial tuition support for female students in Uganda pursuing higher education in male-dominated fields.',
     eligibility: 'Ugandan women with strong academics and leadership potential.',
     applyLink: 'https://www.ugandawomen.org',
+    image: 'https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=1200&auto=format&fit=crop',
   },
   {
     id: 'kfw',
@@ -447,6 +471,7 @@ export const scholarships: Scholarship[] = [
     description: 'Scholarship for postgraduate study in Germany with a focus on development and infrastructure fields.',
     eligibility: 'East African graduates in development-related disciplines.',
     applyLink: 'https://www.kfw.de',
+    image: 'https://images.unsplash.com/photo-1553877522-43269d4ea984?q=80&w=1200&auto=format&fit=crop',
   },
 ];
 

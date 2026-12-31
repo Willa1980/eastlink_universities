@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import type { Review } from '@/data/reviews'
 import type { SubmittedReview } from '@/lib/reviewStore'
+import { useDataTr } from './DataI18nProvider'
 
 interface UniversityReviewsProps {
   universityId: string
@@ -11,6 +13,7 @@ interface UniversityReviewsProps {
 }
 
 function StarInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const t = useTranslations('Ui.reviews')
   return (
     <div className="flex gap-1">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -18,7 +21,7 @@ function StarInput({ value, onChange }: { value: number; onChange: (n: number) =
           key={n}
           type="button"
           onClick={() => onChange(n)}
-          aria-label={`${n} star${n === 1 ? '' : 's'}`}
+          aria-label={t('starsAria', { n })}
           className={`text-2xl transition-transform active:scale-90 ${n <= value ? 'text-accent' : 'text-on-surface-variant/30'}`}
         >
           <span className="material-symbols-outlined" style={{ fontVariationSettings: `'FILL' ${n <= value ? 1 : 0}` }}>
@@ -31,6 +34,8 @@ function StarInput({ value, onChange }: { value: number; onChange: (n: number) =
 }
 
 export default function UniversityReviews({ universityId, universityName, staticReviews }: UniversityReviewsProps) {
+  const t = useTranslations('Ui.reviews')
+  const td = useDataTr()
   const [userReviews, setUserReviews] = useState<SubmittedReview[]>([])
   const [showForm, setShowForm] = useState(false)
   const [author, setAuthor] = useState('')
@@ -59,56 +64,56 @@ export default function UniversityReviews({ universityId, universityName, static
         body: JSON.stringify({ universityId, author, role, rating, text }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Could not submit')
+      if (!res.ok) throw new Error(data.error || t('error'))
       setAuthor('')
       setRole('')
       setText('')
       setRating(5)
       setShowForm(false)
-      setMessage('Thanks! Your review has been submitted and will appear after moderation.')
+      setMessage(t('thanks'))
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Could not submit review.')
+      setMessage(e instanceof Error ? e.message : t('error'))
     } finally {
       setBusy(false)
     }
   }
 
   const all = [
-    ...staticReviews.map((r) => ({ id: r.id, author: r.author, role: r.role, rating: r.rating, text: r.text, date: r.date })),
+    ...staticReviews.map((r) => ({ id: r.id, author: r.author, role: td(r.role), rating: r.rating, text: td(r.text), date: r.date })),
     ...userReviews.map((r) => ({ id: r.id, author: r.author, role: r.role, rating: r.rating, text: r.text, date: r.date })),
   ]
 
   return (
     <div>
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="text-lg font-bold text-primary">Student Reviews</h2>
+        <h2 className="text-lg font-bold text-primary">{t('title')}</h2>
         <button
           onClick={() => setShowForm((v) => !v)}
           className="rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary transition-all hover:bg-primary/20 active:scale-95"
         >
-          {showForm ? 'Close' : 'Write a review'}
+          {showForm ? t('close') : t('write')}
         </button>
       </div>
 
       {showForm && (
         <div className="mb-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 animate-fade-in">
-          <h3 className="text-sm font-bold text-on-surface">Review {universityName}</h3>
+          <h3 className="text-sm font-bold text-on-surface">{t('review', { name: universityName })}</h3>
           <div className="mt-3 flex flex-col gap-3">
             <div>
-              <span className="text-xs font-semibold text-on-surface-variant">Your rating</span>
+              <span className="text-xs font-semibold text-on-surface-variant">{t('yourRating')}</span>
               <div className="mt-1"><StarInput value={rating} onChange={setRating} /></div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
-                placeholder="Your name"
+                placeholder={t('namePlaceholder')}
                 className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               <input
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                placeholder="e.g. BSc Nursing student"
+                placeholder={t('rolePlaceholder')}
                 className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -116,7 +121,7 @@ export default function UniversityReviews({ universityId, universityName, static
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={3}
-              placeholder="Share your experience…"
+              placeholder={t('textPlaceholder')}
               className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <button
@@ -124,7 +129,7 @@ export default function UniversityReviews({ universityId, universityName, static
               disabled={busy || !author || !text}
               className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary transition-all hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy ? 'Submitting…' : 'Submit review'}
+              {busy ? t('submitting') : t('submit')}
             </button>
           </div>
         </div>
@@ -159,12 +164,12 @@ export default function UniversityReviews({ universityId, universityName, static
         </div>
       ) : (
         <p className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant ring-1 ring-outline-variant/20">
-          Student reviews are not yet available for {universityName}. Ratings and counts shown are indicative.
+          {t('empty', { name: universityName })}
         </p>
       )}
       <p className="mt-3 flex items-center gap-1.5 text-xs text-on-surface-variant">
         <span className="material-symbols-outlined text-[16px] text-primary-container">info</span>
-        Submitted reviews are moderated before they appear.
+        {t('moderated')}
       </p>
     </div>
   )

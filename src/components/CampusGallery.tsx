@@ -1,8 +1,30 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Image from 'next/image'
+import { useTranslations } from 'next-intl'
 import type { CampusSite } from '@/data/universities'
+import { useDataTr } from './DataI18nProvider'
+
+/**
+ * Wraps external university image URLs through the image proxy so they
+ * render reliably even when the source site has self-signed/invalid SSL
+ * certificates. Same-origin and data URIs pass through unchanged.
+ */
+function imageSrc(src?: string): string | undefined {
+  if (!src) return undefined
+  if (src.startsWith('data:') || src.startsWith('/') || src.startsWith('blob:')) {
+    return src
+  }
+  try {
+    const u = new URL(src)
+    if (u.protocol === 'https:') {
+      return `/api/image-proxy?url=${encodeURIComponent(src)}`
+    }
+    return src
+  } catch {
+    return src
+  }
+}
 
 interface CampusGalleryProps {
   campus: CampusSite[]
@@ -11,11 +33,13 @@ interface CampusGalleryProps {
 }
 
 export default function CampusGallery({ campus, fallbackImage, universityName }: CampusGalleryProps) {
+  const t = useTranslations('Ui.aria')
+  const td = useDataTr()
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
   const items = campus.map((c, i) => ({
-    name: c.name,
-    detail: c.detail,
+    name: td(c.name),
+    detail: td(c.detail),
     image: c.image ?? fallbackImage,
     index: i,
   }))
@@ -54,15 +78,15 @@ export default function CampusGallery({ campus, fallbackImage, universityName }:
             key={item.index}
             onClick={() => setActiveIndex(item.index)}
             className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-surface-variant ring-1 ring-outline-variant/30 transition-all duration-300 hover:shadow-xl hover:ring-primary/40 active:scale-[0.98]"
-            aria-label={`View ${item.name}`}
+            aria-label={t('galleryView', { name: item.name })}
           >
             {item.image ? (
-              <Image
-                src={item.image}
-                alt={`${item.name} at ${universityName}`}
-                fill
-                sizes="(max-width: 640px) 50vw, 33vw"
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
+              <img
+                src={imageSrc(item.image) ?? ''}
+                alt={`${item.name} at ${td(universityName)}`}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                style={{ pointerEvents: 'none' }}
+                loading="lazy"
               />
             ) : (
               <span className="absolute inset-0 flex items-center justify-center">
@@ -90,40 +114,43 @@ export default function CampusGallery({ campus, fallbackImage, universityName }:
           <div className="flex items-center justify-between px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-white">{active.name}</p>
-              <p className="truncate text-xs text-white/50">{universityName} · {activeIndex! + 1} / {items.length}</p>
+              <p className="truncate text-xs text-white/50">{td(universityName)} · {activeIndex! + 1} / {items.length}</p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => navigate(-1)}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-                aria-label="Previous"
+                aria-label={t('galleryPrevious')}
               >
                 <span className="material-symbols-outlined">chevron_left</span>
               </button>
               <button
                 onClick={() => navigate(1)}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-                aria-label="Next"
+                aria-label={t('galleryNext')}
               >
                 <span className="material-symbols-outlined">chevron_right</span>
               </button>
               <button
                 onClick={close}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-                aria-label="Close"
+                aria-label={t('galleryClose')}
               >
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
           </div>
-          <div className="relative flex-1 overflow-hidden">
-            <Image
-              src={active.image ?? fallbackImage ?? ''}
-              alt={`${active.name} at ${universityName}`}
-              fill
-              sizes="100vw"
-              className="object-contain"
-            />
+          <div className="relative flex-1 overflow-hidden bg-surface-variant/50">
+            {active.image ? (
+              <img
+                src={imageSrc(active.image ?? fallbackImage ?? '') ?? ''}
+                alt={`${active.name} at ${td(universityName)}`}
+                className="max-w-full max-h-[80vh] object-contain mx-auto"
+                style={{ pointerEvents: 'none' }}
+              />
+            ) : (
+              <span className="material-symbols-outlined text-6xl text-primary-container">account_balance</span>
+            )}
           </div>
           <div className="px-6 py-4">
             <p className="mx-auto max-w-2xl text-center text-sm leading-relaxed text-white/70">{active.detail}</p>

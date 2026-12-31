@@ -3,7 +3,15 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { scopedStorageKey, scheduleServerSave } from './session'
 
-export type ApplicationStatus = 'Submitted' | 'Under Review' | 'Interview Required' | 'Accepted' | 'Rejected'
+export type ApplicationStatus =
+  | 'Submitted'
+  | 'Under Review'
+  | 'Shortlisted'
+  | 'Interview Required'
+  | 'Accepted'
+  | 'Rejected'
+  | 'Waitlisted'
+  | 'Withdrawn'
 
 export interface StudentProfile {
   name: string
@@ -41,6 +49,9 @@ export interface VisaStatus {
   country: string
   stage: VisaStage
   updatedAt: string
+  verified?: boolean
+  verifiedAt?: string
+  documentNumber?: string
 }
 
 export interface ApplicationsState {
@@ -48,6 +59,20 @@ export interface ApplicationsState {
   documents: DocumentFile[]
   applications: UniversityApplication[]
   visaStatus: VisaStatus | null
+  alerts: InAppAlert[]
+  notificationsReadAt?: string
+}
+
+export type AlertKind = 'application' | 'scholarship' | 'visa' | 'event' | 'message' | 'system'
+
+export interface InAppAlert {
+  id: string
+  kind: AlertKind
+  icon: string
+  title: string
+  detail: string
+  timestamp: string
+  read: boolean
 }
 
 const BASE_KEY = 'eastlink:applications'
@@ -57,6 +82,7 @@ const EMPTY: ApplicationsState = {
   documents: [],
   applications: [],
   visaStatus: null,
+  alerts: [],
 }
 
 let cachedRaw: string | null = null
@@ -165,15 +191,53 @@ export function useApplications() {
     persist({ ...current, visaStatus: { ...visa, updatedAt: new Date().toISOString() } })
   }, [])
 
+  const pushAlert = useCallback(
+    (country: string, stage: VisaStage, extra?: { verified?: boolean; documentNumber?: string }) => {
+      const current = getSnapshot()
+      const meta = visaStageMeta[stage]
+      const alert: InAppAlert = {
+        id: makeId('ALERT'),
+        kind: 'visa',
+        icon: meta.icon,
+        title: `Visa update — ${stage}`,
+        detail: extra?.verified
+          ? `Your ${country} visa was verified successfully${extra.documentNumber ? ` (${extra.documentNumber})` : ''}.`
+          : `Your ${country} visa application has moved to "${stage}".`,
+        timestamp: new Date().toISOString(),
+        read: false,
+      }
+      persist({ ...current, alerts: [alert, ...current.alerts].slice(0, 20) })
+    },
+    [],
+  )
+
   const updateVisaStage = useCallback((stage: VisaStage) => {
     const current = getSnapshot()
     if (!current.visaStatus) return
     persist({ ...current, visaStatus: { ...current.visaStatus, stage, updatedAt: new Date().toISOString() } })
-  }, [])
+    pushAlert(current.visaStatus.country, stage)
+  }, [pushAlert])
 
   const clearVisaStatus = useCallback(() => {
     const current = getSnapshot()
     persist({ ...current, visaStatus: null })
+  }, [])
+
+  const markAllAlertsRead = useCallback(() => {
+    const current = getSnapshot()
+    persist({
+      ...current,
+      alerts: current.alerts.map((a) => ({ ...a, read: true })),
+      notificationsReadAt: new Date().toISOString(),
+    })
+  }, [])
+
+  const markAlertRead = useCallback((id: string) => {
+    const current = getSnapshot()
+    persist({
+      ...current,
+      alerts: current.alerts.map((a) => (a.id === id ? { ...a, read: true } : a)),
+    })
   }, [])
 
   return {
@@ -187,6 +251,9 @@ export function useApplications() {
     setVisaStatus,
     updateVisaStage,
     clearVisaStatus,
+    pushAlert,
+    markAllAlertsRead,
+    markAlertRead,
   }
 }
 
@@ -200,6 +267,11 @@ export const statusMeta: Record<ApplicationStatus, { icon: string; tone: string;
     icon: 'search',
     tone: 'text-primary-container',
     chip: 'bg-accent/15 text-primary',
+  },
+  Shortlisted: {
+    icon: 'list_alt',
+    tone: 'text-primary-container',
+    chip: 'bg-primary/10 text-primary',
   },
   'Interview Required': {
     icon: 'record_voice_over',
@@ -216,9 +288,19 @@ export const statusMeta: Record<ApplicationStatus, { icon: string; tone: string;
     tone: 'text-error',
     chip: 'bg-error/10 text-error',
   },
+  Waitlisted: {
+    icon: 'schedule',
+    tone: 'text-on-surface-variant',
+    chip: 'bg-surface-variant/60 text-on-surface-variant',
+  },
+  Withdrawn: {
+    icon: 'undo',
+    tone: 'text-on-surface-variant',
+    chip: 'bg-surface-variant/60 text-on-surface-variant',
+  },
 }
 
-export const statusOrder: ApplicationStatus[] = ['Submitted', 'Under Review', 'Interview Required', 'Accepted', 'Rejected']
+export const statusOrder: ApplicationStatus[] = ['Submitted', 'Under Review', 'Shortlisted', 'Interview Required', 'Accepted', 'Rejected']
 
 export const visaStages: VisaStage[] = ['Not Started', 'Documents Ready', 'Application Submitted', 'Processing', 'Visa Approved', 'Visa Rejected']
 

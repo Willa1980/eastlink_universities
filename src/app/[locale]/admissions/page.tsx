@@ -3,18 +3,16 @@ import type { Metadata } from 'next'
 import Layout from '@/components/Layout'
 import CountryFlag from '@/components/CountryFlag'
 import AdmissionForm from '@/components/AdmissionForm'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata: Metadata = {
-  title: 'Admissions & Applications | EastLink University Finder',
-  description: 'Step-by-step admissions guidance, application checklists and key dates for universities across East Africa.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'Admissions' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
-
-const checklist = [
-  { label: 'Submit Online Application', status: 'complete' as const },
-  { label: 'Upload Documents', status: 'complete' as const },
-  { label: 'Pay Application Fee', status: 'pending' as const },
-  { label: 'Attend Interview', status: 'pending' as const },
-]
 
 const keyDates = [
   { date: 'August 1', event: 'Applications Open' },
@@ -36,18 +34,25 @@ const entranceExams: { country: string; exam: string }[] = [
   { country: 'Somalia', exam: 'Somali National Exam' },
 ]
 
-export default function AdmissionsPage() {
+export default async function AdmissionsPage() {
+  const t = await getTranslations('Admissions')
+  const checklist = [
+    { label: t('checklistSubmitApplication'), status: 'complete' as const },
+    { label: t('checklistUploadDocuments'), status: 'complete' as const },
+    { label: t('checklistPayFee'), status: 'pending' as const },
+    { label: t('checklistAttendInterview'), status: 'pending' as const },
+  ]
   return (
-    <Layout activeNav="saved">
+    <Layout>
       <section className="gradient-hero px-container-margin py-stack-lg text-center animate-fade-in">
-        <h1 className="font-headline-lg text-headline-lg text-white text-balance">Admissions Guide</h1>
-        <p className="text-white/80 font-body-md mt-2 max-w-xl mx-auto">Everything you need to apply to East African universities.</p>
+        <h1 className="font-headline-lg text-headline-lg text-white text-balance">{t('title')}</h1>
+        <p className="text-white/80 font-body-md mt-2 max-w-xl mx-auto">{t('subtitle')}</p>
       </section>
 
       <section className="px-container-margin mt-6 mb-8 animate-fade-in-up delay-100">
         <h3 className="font-headline-sm text-headline-sm text-primary mb-4 flex items-center gap-2">
           <span className="material-symbols-outlined text-[#D4A853] text-[22px]">checklist</span>
-          Application Checklist
+          {t('checklistTitle')}
         </h3>
         <div className="bg-surface/60 backdrop-blur-sm border border-outline-variant/20 rounded-2xl overflow-hidden shadow-lg">
           {checklist.map((item, i) => (
@@ -71,7 +76,7 @@ export default function AdmissionsPage() {
                   ? 'bg-[#22c55e]/10 text-[#22c55e]'
                   : 'bg-[#D4A853]/10 text-[#D4A853]'
               }`}>
-                {item.status === 'complete' ? 'Complete' : 'Pending'}
+                {item.status === 'complete' ? t('statusComplete') : t('statusPending')}
               </span>
             </div>
           ))}
@@ -81,7 +86,7 @@ export default function AdmissionsPage() {
       <section className="px-container-margin mb-8 animate-fade-in-up delay-200">
         <h3 className="font-headline-sm text-headline-sm text-primary mb-4 flex items-center gap-2">
           <span className="material-symbols-outlined text-[#D4A853] text-[22px]">calendar_month</span>
-          Key Dates
+          {t('keyDatesTitle')}
         </h3>
         <div className="relative pl-8">
           <div className="absolute left-[11px] top-2 bottom-2 w-0.5 bg-gradient-to-b from-[#D4A853]/40 to-[#D4A853]/10 rounded-full" />
@@ -91,7 +96,7 @@ export default function AdmissionsPage() {
                 <div className="w-2 h-2 rounded-full bg-[#D4A853]" />
               </div>
               <p className="font-label-caps text-label-caps text-[#D4A853] mb-0.5">{item.date}</p>
-              <p className="font-body-md text-body-md text-on-surface">{item.event}</p>
+              <p className="font-body-md text-body-md text-on-surface">{t(`keyDates.${i}`)}</p>
             </div>
           ))}
         </div>
@@ -100,14 +105,14 @@ export default function AdmissionsPage() {
       <section className="px-container-margin mb-8 animate-fade-in-up delay-300">
         <h3 className="font-headline-sm text-headline-sm text-primary mb-4 flex items-center gap-2">
           <span className="material-symbols-outlined text-[#D4A853] text-[22px]">school</span>
-          Entrance Exams by Country
+          {t('examsTitle')}
         </h3>
         <div className="overflow-x-auto rounded-2xl border border-outline-variant/20 shadow-lg">
           <table className="w-full min-w-[400px]">
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, rgba(212,168,83,0.1) 0%, transparent 100%)' }}>
-                <th className="px-5 py-4 font-label-caps text-label-caps text-[#D4A853] text-left">Country</th>
-                <th className="px-5 py-4 font-label-caps text-label-caps text-[#D4A853] text-left">Exam</th>
+                <th className="px-5 py-4 font-label-caps text-label-caps text-[#D4A853] text-left">{t('examCountry')}</th>
+                <th className="px-5 py-4 font-label-caps text-label-caps text-[#D4A853] text-left">{t('examName')}</th>
               </tr>
             </thead>
             <tbody>
@@ -132,18 +137,12 @@ export default function AdmissionsPage() {
           <div>
             <h3 className="font-headline-sm text-headline-sm text-primary mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#D4A853] text-[22px]">edit_note</span>
-              Start Your Application
+              {t('startApplicationTitle')}
             </h3>
-            <p className="font-body-md text-body-md text-on-surface-variant mb-5">
-              Select a country and university to draft your application. Our admissions team will follow up with the
-              exact requirements, deadlines and document list.
-            </p>
+            <p className="font-body-md text-body-md text-on-surface-variant mb-5">{t('startApplicationBody')}</p>
             <div className="flex items-start gap-2 rounded-xl border border-outline-variant bg-surface-variant/50 p-4">
               <span className="material-symbols-outlined text-primary">verified</span>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                This is a preliminary form. Official admission is always granted by the university&apos;s own
-                admissions office.
-              </p>
+              <p className="font-body-md text-body-md text-on-surface-variant">{t('preliminaryNote')}</p>
             </div>
           </div>
           <div className="rounded-2xl border border-outline-variant/20 bg-surface/60 backdrop-blur-sm p-6 shadow-lg">
@@ -155,10 +154,7 @@ export default function AdmissionsPage() {
       <section className="px-container-margin pb-8 animate-fade-in-up delay-400">
         <div className="flex items-start gap-2 rounded-xl border border-outline-variant bg-surface-variant/50 p-4">
           <span className="material-symbols-outlined text-primary">verified</span>
-          <p className="font-body-md text-body-md text-on-surface-variant">
-            Requirements, fees, and deadlines on this page are indicative and may change. Always confirm directly with
-            the university&apos;s admissions office before applying.
-          </p>
+          <p className="font-body-md text-body-md text-on-surface-variant">{t('indicativeNote')}</p>
         </div>
       </section>
 
@@ -169,8 +165,8 @@ export default function AdmissionsPage() {
             <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                  style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 100%)' }} />
             <div className="relative z-10">
-              <h4 className="font-headline-sm text-headline-sm text-[#0a1628] mb-1">Chat with Advisor</h4>
-              <p className="font-body-md text-body-md text-[#0a1628]/70">Get personalised application help</p>
+              <h4 className="font-headline-sm text-headline-sm text-[#0a1628] mb-1">{t('advisorCtaTitle')}</h4>
+              <p className="font-body-md text-body-md text-[#0a1628]/70">{t('advisorCtaBody')}</p>
             </div>
             <span className="material-symbols-outlined text-[#0a1628] relative z-10 text-[28px]">chat</span>
           </div>

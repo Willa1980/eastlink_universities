@@ -1,15 +1,20 @@
 import type { Metadata } from 'next'
 import Layout from '@/components/Layout'
 import PrepareContent from './prepare-content'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata: Metadata = {
-  title: 'Pre-departure & Arrival Guide | EastLink',
-  description: 'A step-by-step guide to preparing for your study abroad journey in East Africa — documents, finances, health, flights and your first week on campus.',
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'Prepare' })
+  return {
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  }
 }
 
 export default function PreparePage() {
   return (
-    <Layout activeNav="explore">
+    <Layout>
       <PrepareContent />
     </Layout>
   )

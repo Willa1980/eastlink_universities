@@ -34,4 +34,38 @@ jobs:
       - name: Production build
         run: npm run build
         env:
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'ci-build-secret-not-for-production' }}
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    needs: quality
+    env:
+      AUTH_SECRET: ci-e2e-secret-not-for-production
+      AUTH_TRUST_HOST: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write test environment
+        run: |
+          echo "AUTH_SECRET=$AUTH_SECRET" > .env.local
+          echo "AUTH_TRUST_HOST=true" >> .env.local
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Run e2e tests
+        run: npm run test:e2e

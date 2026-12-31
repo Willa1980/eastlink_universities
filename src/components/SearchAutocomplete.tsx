@@ -6,6 +6,7 @@ import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { getSuggestions, type SearchResult } from '@/lib/universitySearch'
 import CountryFlag from './CountryFlag'
+import CountryName from './CountryName'
 
 interface SearchAutocompleteProps {
   variant?: 'hero' | 'default'
@@ -172,7 +173,7 @@ export default function SearchAutocomplete({
                       <span className="block truncate text-sm font-semibold text-on-surface">{r.university.name}</span>
                       <span className="block truncate text-xs text-on-surface-variant">
                         <CountryFlag country={r.university.location.country} className="mr-1 h-3 w-[18px] align-[-2px]" />
-                        {r.university.location.city} · {r.university.location.country} · {r.university.type}
+                        {r.university.location.city} · <CountryName country={r.university.location.country} /> · {r.university.type}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-surface-variant px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">

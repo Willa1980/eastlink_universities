@@ -175,6 +175,6 @@ export const generalSafetyTips: { icon: string; title: string; detail: string }[
   {
     icon: 'psychology',
     title: 'Look after your mental health',
-    detail: 'Homesickness and stress are normal. Most universities have free counselling — and EastLink advisors are here for you too. Reach out early, not late.',
+    detail: 'Homesickness and stress are normal. Most universities have free counselling — and East African Universities advisors are here for you too. Reach out early, not late.',
   },
 ]

@@ -49,7 +49,7 @@ export default function FilterDropdown({ label, icon, options, selected, onSelec
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-56 animate-scale-in rounded-2xl border border-outline-variant/50 bg-surface p-2 shadow-2xl backdrop-blur-xl">
+        <div className="absolute left-0 top-full z-50 mt-2 w-56 animate-scale-in overflow-y-auto overscroll-contain rounded-2xl border border-outline-variant/50 bg-surface p-2 shadow-2xl backdrop-blur-xl max-h-[min(60vh,24rem)]">
           {options.map((opt) => (
             <button
               key={opt.value}

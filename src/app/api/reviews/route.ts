@@ -8,6 +8,7 @@ import {
   setReviewModerated,
 } from '@/lib/reviewStore'
 import { logger } from '@/lib/logger'
+import { enforceRateLimit, RATE_LIMITS } from '@/lib/apiSecurity'
 
 function isAdmin(user: { role: string } | null): boolean {
   return user?.role === 'admin'
@@ -31,6 +32,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = enforceRateLimit(req, RATE_LIMITS.contact)
+  if (blocked) return blocked
   try {
     const body = await req.json()
     const universityId = typeof body.universityId === 'string' ? body.universityId : ''

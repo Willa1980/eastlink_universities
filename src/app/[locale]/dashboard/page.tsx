@@ -1,43 +1,60 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
+import { useSession } from 'next-auth/react'
 import Layout from '@/components/Layout'
 import SaveButton from '@/components/SaveButton'
 import ScholarshipSaveButton from '@/components/ScholarshipSaveButton'
 import CountryFlag from '@/components/CountryFlag'
+import LogoutButton from '@/components/LogoutButton'
 import { universities } from '@/data/universities'
 import { scholarships } from '@/data/scholarships'
-import { conversations } from '@/data/messages'
 import { events } from '@/data/events'
-import { notifications } from '@/data/notifications'
+import { notifications as seedNotifications } from '@/data/notifications'
 import { useSavedUniversities } from '@/lib/useSavedUniversities'
 import { useSavedScholarships } from '@/lib/useSavedScholarships'
 import { useApplications, statusMeta, visaStageMeta, visaStages } from '@/lib/useApplications'
 
 const tabs = [
-  { key: 'overview', label: 'Overview', icon: 'home' },
-  { key: 'applications', label: 'Applications', icon: 'edit_note' },
-  { key: 'visa', label: 'Visa', icon: 'badge' },
-  { key: 'documents', label: 'Documents', icon: 'folder_shared' },
-  { key: 'messages', label: 'Messages', icon: 'forum' },
-  { key: 'notifications', label: 'Alerts', icon: 'notifications' },
-  { key: 'calendar', label: 'Calendar', icon: 'calendar_month' },
+  { key: 'overview', icon: 'home' },
+  { key: 'applications', icon: 'edit_note' },
+  { key: 'visa', icon: 'badge' },
+  { key: 'documents', icon: 'folder_shared' },
+  { key: 'messages', icon: 'forum' },
+  { key: 'notifications', icon: 'notifications' },
+  { key: 'calendar', icon: 'calendar_month' },
 ] as const
 
 type TabKey = (typeof tabs)[number]['key']
 
-const securityFeatures = [
-  { icon: 'password', label: 'Two-Factor Authentication', status: 'On' },
-  { icon: 'fingerprint', label: 'Biometric Login', status: 'On device' },
-  { icon: 'history', label: 'Login History', status: 'Tracking' },
-  { icon: 'devices', label: 'Device Management', status: 'Managed' },
-  { icon: 'enhanced_encryption', label: 'Document Encryption', status: 'Encrypted' },
-  { icon: 'folder_lock', label: 'Secure File Storage', status: 'Locked' },
-  { icon: 'gpp_good', label: 'Fraud Detection', status: 'On' },
-  { icon: 'verified_user', label: 'Identity Verification', status: 'Verified' },
-  { icon: 'receipt_long', label: 'Activity Logs', status: 'Recording' },
-]
+const STATUS_ORDER: readonly string[] = ['Submitted', 'Under Review', 'Interview Required']
+const STATUS_KEYS: Record<string, string> = {
+  Submitted: 'statusSubmitted',
+  'Under Review': 'statusUnderReview',
+  'Interview Required': 'statusInterviewRequired',
+}
+
+interface DashboardConversation {
+  id: string
+  subject: string
+  universityName?: string
+  lastMessagePreview: string
+  lastMessageAt: string
+  unreadByStudent: number
+}
+
+function conversationInitials(text: string): string {
+  return (
+    text
+      .split(' ')
+      .filter((w) => w.length > 2)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join('') || 'UN'
+  )
+}
 
 function formatDate(iso: string) {
   try {
@@ -54,17 +71,78 @@ function formatSize(bytes: number) {
 }
 
 export default function DashboardPage() {
+  const t = useTranslations('Dashboard')
   const { saved } = useSavedUniversities()
   const { saved: savedScholarships } = useSavedScholarships()
-  const { state, setVisaStatus, updateVisaStage, clearVisaStatus } = useApplications()
+  const { state, setVisaStatus, updateVisaStage, clearVisaStatus, markAllAlertsRead } = useApplications()
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const [visaCountry, setVisaCountry] = useState('Kenya')
-  const [markAllRead, setMarkAllRead] = useState(false)
+  const { data: session } = useSession() as any
+  const [conversations, setConversations] = useState<DashboardConversation[]>([])
+  const [serverApps, setServerApps] = useState<Array<{ id: string; university: string; program: string; intake: string; status: string; createdAt: string; updatedAt: string; comments?: Array<{ id: string; authorName: string; authorRole: string; message: string; createdAt: string }> }>>([])
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/chat/conversations', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { conversations: [] }))
+      .then((data) => {
+        if (active) setConversations(Array.isArray(data.conversations) ? data.conversations : [])
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!session?.user) return
+    let active = true
+    fetch('/api/applications/mine', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { applications: [] }))
+      .then((data) => {
+        if (active) setServerApps(Array.isArray(data.applications) ? data.applications : [])
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [session?.user])
 
   const savedUnis = universities.filter((u) => saved.includes(u.id))
   const savedScholars = scholarships.filter((s) => savedScholarships.includes(s.id))
-  const unreadMessages = conversations.filter((c) => c.unread).length
-  const unreadNotifs = notifications.filter((n) => !n.read).length
+  const unreadMessages = conversations.reduce((sum: number, c: any) => sum + (c.unreadByStudent > 0 ? 1 : 0), 0)
+  const seedNotifsRead = Boolean(state.notificationsReadAt)
+  const unreadNotifs =
+    state.alerts.filter((a) => !a.read).length +
+    (seedNotifsRead ? 0 : seedNotifications.filter((n) => !n.read).length)
+
+  const allAlerts = useMemo(() => {
+    const dynamic = state.alerts.map((a) => ({
+      id: a.id,
+      icon: a.icon,
+      title: a.title,
+      detail: a.detail,
+      timestamp: a.read
+        ? a.timestamp
+        : (() => {
+            const d = new Date(a.timestamp)
+            const diff = Date.now() - d.getTime()
+            const mins = Math.round(diff / 60000)
+            if (mins < 1) return 'Just now'
+            if (mins < 60) return `${mins}m ago`
+            const hrs = Math.round(mins / 60)
+            if (hrs < 24) return `${hrs}h ago`
+            return `${Math.round(hrs / 24)}d ago`
+          })(),
+      read: a.read,
+      kind: a.kind,
+    }))
+    const seeded = seedNotifications.map((n) => ({
+      ...n,
+      read: seedNotifsRead ? true : n.read,
+    }))
+    return [...dynamic, ...seeded]
+  }, [state.alerts, seedNotifsRead])
 
   const visaCountries = useMemo(() => {
     const names = [...new Set(universities.map((u) => u.location.country))].sort()
@@ -78,6 +156,22 @@ export default function DashboardPage() {
     return visaStages[idx + 1]
   }
 
+  const exportData = () => {
+    try {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `eau-data-export-${new Date().toISOString().slice(0, 10)}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      // storage unavailable
+    }
+  }
+
+  const isShared = (docId: string) => state.applications.some((a) => a.documents.includes(docId))
+
   return (
     <Layout activeNav="profile">
       {/* Gradient header */}
@@ -88,14 +182,14 @@ export default function DashboardPage() {
           </div>
           <div className="animate-fade-in">
             <p className="text-sm text-white/70">
-              {state.profile ? `Welcome back, ${state.profile.name.split(' ')[0]}` : 'Welcome to your'}
+              {state.profile ? t('welcomeBack', { name: state.profile.name.split(' ')[0] }) : t('welcomeToYour')}
             </p>
-            <h1 className="text-balance text-xl font-bold text-white drop-shadow-sm">Student Dashboard</h1>
+            <h1 className="text-balance text-xl font-bold text-white drop-shadow-sm">{t('studentDashboard')}</h1>
             <p className="flex items-center gap-1 text-xs text-white/60">
               <span className="material-symbols-outlined text-[14px]">school</span>
               {state.profile
-                ? `${state.profile.field} · ${state.profile.country || 'Location not set'}`
-                : 'Complete your profile to unlock everything'}
+                ? `${state.profile.field} · ${state.profile.country || t('locationNotSet')}`
+                : t('completeProfile')}
             </p>
           </div>
         </div>
@@ -107,22 +201,22 @@ export default function DashboardPage() {
           <Link href="/apply" className="group animate-scale-in delay-100">
             <span className="material-symbols-outlined text-accent transition-transform group-hover:scale-110">edit_note</span>
             <div className="text-xl font-bold text-primary">{state.applications.length}</div>
-            <div className="text-[10px] text-on-surface-variant">Applications</div>
+            <div className="text-[10px] text-on-surface-variant">{t('statApplications')}</div>
           </Link>
           <div className="animate-scale-in delay-150">
             <span className="material-symbols-outlined text-accent">bookmark</span>
             <div className="text-xl font-bold text-primary">{saved.length + savedScholars.length}</div>
-            <div className="text-[10px] text-on-surface-variant">Saved</div>
+            <div className="text-[10px] text-on-surface-variant">{t('statSaved')}</div>
           </div>
           <Link href="/messages" className="group animate-scale-in delay-200">
             <span className="material-symbols-outlined text-accent transition-transform group-hover:scale-110">forum</span>
             <div className="text-xl font-bold text-primary">{unreadMessages}</div>
-            <div className="text-[10px] text-on-surface-variant">Unread</div>
+            <div className="text-[10px] text-on-surface-variant">{t('statUnread')}</div>
           </Link>
           <div className="animate-scale-in delay-300">
             <span className="material-symbols-outlined text-accent">folder_shared</span>
             <div className="text-xl font-bold text-primary">{state.documents.length}</div>
-            <div className="text-[10px] text-on-surface-variant">Documents</div>
+            <div className="text-[10px] text-on-surface-variant">{t('statDocuments')}</div>
           </div>
         </div>
       </div>
@@ -141,13 +235,13 @@ export default function DashboardPage() {
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
-              {tab.label}
+              {t(`tab.${tab.key}`)}
               {tab.key === 'messages' && unreadMessages > 0 && (
                 <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-primary">
                   {unreadMessages}
                 </span>
               )}
-              {tab.key === 'notifications' && unreadNotifs > 0 && !markAllRead && (
+              {tab.key === 'notifications' && unreadNotifs > 0 && (
                 <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-primary">
                   {unreadNotifs}
                 </span>
@@ -162,7 +256,7 @@ export default function DashboardPage() {
         {activeTab === 'overview' && (
           <>
             {/* Profile card */}
-            <SectionTitle icon="person" title="Personal Profile" href="/apply" hrefLabel="Edit" />
+            <SectionTitle icon="person" title={t('profileTitle')} href="/apply" hrefLabel={t('edit')} />
             {state.profile ? (
               <div className="rounded-2xl border border-outline-variant/20 bg-surface/70 p-5">
                 <div className="flex flex-wrap items-center gap-4">
@@ -173,56 +267,73 @@ export default function DashboardPage() {
                     <h4 className="text-base font-bold text-on-surface">{state.profile.name}</h4>
                     <p className="text-xs text-on-surface-variant">{state.profile.email}{state.profile.phone ? ` · ${state.profile.phone}` : ''}</p>
                     <p className="text-xs text-on-surface-variant">
-                      {state.profile.country || 'Country not set'} · {state.profile.field}{state.profile.examYear ? ` · ${state.profile.examYear}` : ''}
+                      {state.profile.country || t('countryNotSet')} · {state.profile.field}{state.profile.examYear ? ` · ${state.profile.examYear}` : ''}
                     </p>
                   </div>
                   <span className="rounded-full bg-secondary-container px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-on-secondary-fixed">
-                    Active
+                    {t('active')}
                   </span>
                 </div>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-container-low px-6 py-10 text-center">
                 <span className="material-symbols-outlined text-4xl text-on-surface-variant/30">person_add</span>
-                <p className="text-sm font-medium text-on-surface-variant">No profile yet. Create one to start applying.</p>
+                <p className="text-sm font-medium text-on-surface-variant">{t('noProfile')}</p>
                 <Link href="/apply" className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-all hover:shadow-lg">
-                  Create profile
+                  {t('createProfile')}
                 </Link>
               </div>
+            )}
+
+            {/* University admin portal */}
+            {((session?.user as { role?: string } | undefined)?.role === 'university_admin' || (session?.user as { role?: string } | undefined)?.role === 'admin') && (
+              <Link
+                href="/university-admin"
+                className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition-all hover:bg-primary/10"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
+                  <span className="material-symbols-outlined">apartment</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-on-surface">University portal</p>
+                  <p className="text-xs text-on-surface-variant">Review applications, update statuses and reply to applicants.</p>
+                </div>
+                <span className="material-symbols-outlined text-primary">arrow_forward</span>
+              </Link>
             )}
 
             {/* Quick action grid */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {[
-                { icon: 'add_circle', label: 'New Application', href: '/apply', tone: 'from-brand-a to-brand-b' },
-                { icon: 'badge', label: 'Visa Status', href: '/visa', tone: 'from-brand-c to-brand-b' },
-                { icon: 'search', label: 'Find Scholarships', href: '/scholarships', tone: 'from-accent to-amber-600' },
-                { icon: 'home_work', label: 'Find Housing', href: '/accommodations', tone: 'from-brand-b to-brand-c' },
-                { icon: 'payments', label: 'Make Payment', href: '/payments', tone: 'from-[#b8913a] to-[#D4A853]' },
-                { icon: 'event', label: 'View Events', href: '/events', tone: 'from-[#1a3a5c] to-[#0a1628]' },
+                { icon: 'add_circle', key: 'newApplication', href: '/apply', tone: 'from-brand-a to-brand-b' },
+                { icon: 'badge', key: 'visaStatus', href: '/visa', tone: 'from-brand-c to-brand-b' },
+                { icon: 'search', key: 'findScholarships', href: '/scholarships', tone: 'from-accent to-amber-600' },
+                { icon: 'home_work', key: 'findHousing', href: '/accommodations', tone: 'from-brand-b to-brand-c' },
+                { icon: 'payments', key: 'makePayment', href: '/payments', tone: 'from-[#b8913a] to-[#D4A853]' },
+                { icon: 'event', key: 'viewEvents', href: '/events', tone: 'from-[#1a3a5c] to-[#0a1628]' },
               ].map((a, i) => (
                 <Link
-                  key={a.label}
+                  key={a.key}
                   href={a.href}
-                  className={`group flex flex-col justify-between rounded-2xl bg-gradient-to-br ${a.tone} p-4 text-white transition-all duration-300 hover:shadow-xl active:scale-[0.97] ${a.href === '/visa' || a.href === '/events' ? '' : ''}`}
+                  className={`group flex flex-col justify-between rounded-2xl bg-gradient-to-br ${a.tone} p-4 text-white transition-all duration-300 hover:shadow-xl active:scale-[0.97]`}
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
                   <span className="material-symbols-outlined text-2xl transition-transform duration-300 group-hover:scale-110">{a.icon}</span>
                   <div>
-                    <p className="text-sm font-bold leading-tight">{a.label}</p>
-                    <span className="text-[10px] opacity-70">Open →</span>
+                    <p className="text-sm font-bold leading-tight">{t(`action.${a.key}`)}</p>
+                    <span className="text-[10px] opacity-70">{t('open')}</span>
                   </div>
                 </Link>
               ))}
             </div>
 
             {/* Saved universities */}
-            <SectionTitle icon="bookmark" title="Saved Universities" href="/discover" hrefLabel="Browse all" />
+            <SectionTitle icon="bookmark" title={t('savedUniversities')} href="/discover" hrefLabel={t('browseAll')} />
             {savedUnis.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-outline-variant bg-surface/40 px-6 py-8 text-center">
                 <span className="material-symbols-outlined text-3xl text-on-surface-variant/30">bookmark_border</span>
-                <p className="text-sm text-on-surface-variant">No saved universities yet. Save them from any university page.</p>
-                <Link href="/discover" className="text-xs font-semibold text-primary hover:text-primary-container">Explore universities →</Link>
+                <p className="text-sm text-on-surface-variant">{t('noSavedUniversities')}</p>
+                <Link href="/discover" className="text-xs font-semibold text-primary hover:text-primary-container">{t('exploreUniversities')}</Link>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -251,12 +362,12 @@ export default function DashboardPage() {
             )}
 
             {/* Saved scholarships */}
-            <SectionTitle icon="workspace_premium" title="Saved Scholarships" href="/scholarships" hrefLabel="Find more" />
+            <SectionTitle icon="workspace_premium" title={t('savedScholarships')} href="/scholarships" hrefLabel={t('findMore')} />
             {savedScholars.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-outline-variant bg-surface/40 px-6 py-8 text-center">
                 <span className="material-symbols-outlined text-3xl text-on-surface-variant/30">workspace_premium</span>
-                <p className="text-sm text-on-surface-variant">No saved scholarships yet. Save them from the Scholarship Finder.</p>
-                <Link href="/scholarships" className="text-xs font-semibold text-primary hover:text-primary-container">Find scholarships →</Link>
+                <p className="text-sm text-on-surface-variant">{t('noSavedScholarships')}</p>
+                <Link href="/scholarships" className="text-xs font-semibold text-primary hover:text-primary-container">{t('findScholarshipsCta')}</Link>
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -286,7 +397,7 @@ export default function DashboardPage() {
             )}
 
             {/* Recent activity */}
-            <SectionTitle icon="history" title="Recent Activity" />
+            <SectionTitle icon="history" title={t('recentActivity')} />
             <div className="flex flex-col gap-2">
               {state.applications.slice(0, 2).map((app) => (
                 <div key={app.id} className="flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
@@ -302,37 +413,59 @@ export default function DashboardPage() {
               ))}
               {state.applications.length === 0 && (
                 <div className="rounded-2xl border border-outline-variant/20 bg-surface/70 px-5 py-6 text-center">
-                  <p className="text-sm text-on-surface-variant">No applications yet — submit one from the <Link href="/apply" className="font-semibold text-primary">Apply</Link> page.</p>
+                  <p className="text-sm text-on-surface-variant">{t('noAppsCtaBefore')} <Link href="/apply" className="font-semibold text-primary">{t('apply')}</Link> {t('noAppsCtaAfter')}</p>
                 </div>
               )}
             </div>
 
-            {/* Security features */}
-            <SectionTitle icon="shield" title="Security Features" />
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {securityFeatures.map((f, i) => (
-                <div
-                  key={f.label}
-                  className="card-hover flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4"
-                  style={{ animationDelay: `${i * 40}ms` }}
-                >
+            {/* Security & data — real actions */}
+            <SectionTitle icon="shield" title={t('securityTitle')} />
+            <div className="flex flex-col gap-3">
+              <Link
+                href="/settings"
+                className="card-hover flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <span className="material-symbols-outlined text-[22px]">key</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-tight text-on-surface">{t('changePassword')}</p>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">{t('changePasswordDesc')}</p>
+                </div>
+                <span className="material-symbols-outlined text-on-surface-variant/50">chevron_right</span>
+              </Link>
+              <button
+                onClick={exportData}
+                className="card-hover flex items-center gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4 text-left"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <span className="material-symbols-outlined text-[22px]">download</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-tight text-on-surface">{t('exportData')}</p>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">{t('exportDataDesc')}</p>
+                </div>
+                <span className="material-symbols-outlined text-on-surface-variant/50">chevron_right</span>
+              </button>
+              <div className="rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
+                <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <span className="material-symbols-outlined text-[22px]">{f.icon}</span>
+                    <span className="material-symbols-outlined text-[22px]">logout</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold leading-tight text-on-surface">{f.label}</p>
-                    <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-secondary-container px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-on-secondary-fixed">
-                      <span className="material-symbols-outlined text-[11px]">check</span>
-                      {f.status}
-                    </span>
+                    <p className="text-sm font-semibold leading-tight text-on-surface">{t('signOutDevice')}</p>
+                    <p className="mt-0.5 text-xs text-on-surface-variant">{t('signOutDeviceDesc')}</p>
                   </div>
                 </div>
-              ))}
+                <div className="mt-2 border-t border-outline-variant/20 pt-1">
+                  <LogoutButton />
+                </div>
+              </div>
             </div>
             <div className="rounded-2xl border border-dashed border-outline-variant bg-surface/40 p-4">
               <p className="flex items-start gap-2 text-xs leading-relaxed text-on-surface-variant">
                 <span className="material-symbols-outlined text-[16px] text-primary">lock</span>
-                Your account and documents are protected in transit and at rest. Manage two-factor authentication and trusted devices from your profile.
+                {t('accountProtected')}
               </p>
             </div>
           </>
@@ -341,13 +474,42 @@ export default function DashboardPage() {
         {/* ============ APPLICATIONS ============ */}
         {activeTab === 'applications' && (
           <>
-            <SectionTitle icon="edit_note" title="My Applications" href="/apply" hrefLabel="New" />
+            <SectionTitle icon="edit_note" title={t('myApplications')} href="/apply" hrefLabel={t('new')} />
+            {serverApps.length > 0 && (
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                <p className="mb-3 flex items-center gap-2 text-sm font-bold text-primary">
+                  <span className="material-symbols-outlined text-[18px]">verified</span>
+                  Decisions from universities
+                </p>
+                <div className="flex flex-col gap-2">
+                  {serverApps.map((a) => {
+                    const lastComment = a.comments && a.comments.length > 0 ? a.comments[a.comments.length - 1] : null
+                    return (
+                      <div key={a.id} className="rounded-xl bg-surface p-3 ring-1 ring-outline-variant/30">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-on-surface">{a.university} · {a.program}</span>
+                          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                            {a.status.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        {lastComment && (
+                          <p className="mt-2 text-xs text-on-surface-variant">
+                            <span className="font-semibold text-on-surface">{lastComment.authorName}:</span> {lastComment.message}
+                          </p>
+                        )}
+                        <p className="mt-1 text-[10px] text-on-surface-variant/70">Updated {formatDate(a.updatedAt)}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             {state.applications.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-container-low px-6 py-14 text-center">
                 <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">inbox</span>
-                <p className="text-base font-semibold text-on-surface">No applications yet</p>
+                <p className="text-base font-semibold text-on-surface">{t('noApplicationsYet')}</p>
                 <Link href="/apply" className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-all hover:shadow-lg">
-                  Start an application
+                  {t('startAnApplication')}
                 </Link>
               </div>
             ) : (
@@ -372,19 +534,18 @@ export default function DashboardPage() {
                             </span>
                           </div>
                           <p className="mt-0.5 text-xs text-on-surface-variant">
-                            {app.program} · {app.intake} intake · {app.documents.length} documents
+                            {app.program} · {t('intake', { intake: app.intake })} · {t('documentsCount', { count: app.documents.length })}
                           </p>
                           <p className="mt-0.5 text-[11px] text-on-surface-variant/70">
-                            Submitted {formatDate(app.submittedAt)} · {app.id}
+                            {t('submittedOn', { date: formatDate(app.submittedAt), id: app.id })}
                           </p>
                         </div>
                       </div>
                       {/* Status bar */}
                       <div className="mt-4 flex items-center gap-1.5">
-                        {(['Submitted', 'Under Review', 'Interview Required'] as const).map((s) => {
-                          const order = ['Submitted', 'Under Review', 'Interview Required']
-                          const idx = order.indexOf(app.status)
-                          const done = order.indexOf(s) <= idx
+                        {STATUS_ORDER.map((s) => {
+                          const idx = STATUS_ORDER.indexOf(app.status)
+                          const done = STATUS_ORDER.indexOf(s) <= idx
                           return (
                             <div key={s} className="flex flex-1 items-center gap-1.5">
                               <span className={`h-2 flex-1 rounded-full ${done ? 'bg-primary' : 'bg-outline-variant/40'}`} />
@@ -393,25 +554,25 @@ export default function DashboardPage() {
                         })}
                       </div>
                       <div className="mt-1.5 flex justify-between text-[10px] font-medium text-on-surface-variant/70">
-                        {['Submitted', 'Under Review', 'Interview Required'].map((s) => <span key={s}>{s}</span>)}
+                        {STATUS_ORDER.map((s) => <span key={s}>{t(STATUS_KEYS[s])}</span>)}
                       </div>
                       <Link
                         href={`/payments?universityId=${encodeURIComponent(app.universityId)}&universityName=${encodeURIComponent(app.universityName)}&applicationId=${encodeURIComponent(app.id)}`}
                         className="mt-3 flex w-fit items-center gap-1.5 rounded-xl bg-secondary-container px-4 py-2 text-xs font-semibold text-on-secondary-fixed transition-all hover:brightness-105 active:scale-95"
                       >
                         <span className="material-symbols-outlined text-[15px]">payments</span>
-                        Pay {app.universityName} fee
+                        {t('payFee', { name: app.universityName })}
                       </Link>
                       {app.status === 'Accepted' && (
                         <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-secondary-container/40 px-4 py-2.5 text-xs font-semibold text-on-secondary-fixed">
                           <span className="material-symbols-outlined text-[16px]">celebration</span>
-                          Congratulations — you have been offered a place!
+                          {t('acceptedNotice')}
                         </p>
                       )}
                       {app.status === 'Rejected' && (
                         <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-error-container/50 px-4 py-2.5 text-xs font-semibold text-on-error-container">
                           <span className="material-symbols-outlined text-[16px]">info</span>
-                          This application was not successful. Consider other universities.
+                          {t('rejectedNotice')}
                         </p>
                       )}
                     </div>
@@ -421,7 +582,7 @@ export default function DashboardPage() {
             )}
             <div className="rounded-2xl border border-dashed border-outline-variant bg-surface/40 p-4 text-center">
               <p className="text-xs text-on-surface-variant">
-                <Link href="/apply" className="font-semibold text-primary">Advance statuses</Link> or apply to more universities from the Apply page.
+                <Link href="/apply" className="font-semibold text-primary">{t('advanceStatuses')}</Link> {t('applyMoreNote')}
               </p>
             </div>
           </>
@@ -430,11 +591,11 @@ export default function DashboardPage() {
         {/* ============ VISA ============ */}
         {activeTab === 'visa' && (
           <>
-            <SectionTitle icon="badge" title="Visa Status" href="/visa" hrefLabel="Visa guide" />
+            <SectionTitle icon="badge" title={t('visaTitle')} href="/visa" hrefLabel={t('visaGuide')} />
             <div className="rounded-3xl bg-gradient-to-br from-brand-a via-brand-b to-brand-c p-6 text-white shadow-xl">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-white/60">Destination country</p>
+                  <p className="text-xs text-white/60">{t('destinationCountry')}</p>
                   <select
                     value={state.visaStatus?.country ?? visaCountry}
                     onChange={(e) => setVisaCountry(e.target.value)}
@@ -449,6 +610,12 @@ export default function DashboardPage() {
                   <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold ${visaStageMeta[state.visaStatus.stage].chip} ${visaStageMeta[state.visaStatus.stage].chip.includes('text-secondary') || visaStageMeta[state.visaStatus.stage].chip.includes('text-error') || visaStageMeta[state.visaStatus.stage].chip.includes('text-primary') ? '' : 'bg-white/15 text-white'}`}>
                     <span className="material-symbols-outlined text-[14px]">{visaStageMeta[state.visaStatus.stage].icon}</span>
                     {state.visaStatus.stage}
+                    {state.visaStatus.verified && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-secondary-fixed px-1.5 py-0.5 text-[9px] font-bold text-on-secondary-fixed">
+                        <span className="material-symbols-outlined text-[10px]">verified</span>
+                        {t('visaVerified')}
+                      </span>
+                    )}
                   </span>
                 )}
               </div>
@@ -456,8 +623,8 @@ export default function DashboardPage() {
               {state.visaStatus ? (
                 <>
                   <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-white/50">
-                    <span>{state.visaStatus.country} visa</span>
-                    <span>Updated {formatDate(state.visaStatus.updatedAt)}</span>
+                    <span>{t('visaFor', { country: state.visaStatus.country })}</span>
+                    <span>{t('updatedOn', { date: formatDate(state.visaStatus.updatedAt) })}</span>
                   </div>
                   <div className="mb-4 flex items-center">
                     {visaStages.map((stage, i) => {
@@ -488,13 +655,20 @@ export default function DashboardPage() {
                       disabled={!nextVisaStage()}
                       className="rounded-xl bg-accent px-5 py-2.5 text-xs font-bold text-primary shadow-lg transition-all hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      {nextVisaStage() ? `Advance to “${nextVisaStage()}”` : 'Visa process complete'}
+                      {nextVisaStage() ? t('advanceTo', { stage: nextVisaStage()! }) : t('visaComplete')}
                     </button>
+                    <Link
+                      href="/visa/scan"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-all hover:bg-white/20 active:scale-95"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">qr_code_scanner</span>
+                      {t('scanVisa')}
+                    </Link>
                     <button
                       onClick={() => clearVisaStatus()}
                       className="rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-all hover:bg-white/20 active:scale-95"
                     >
-                      Reset
+                      {t('reset')}
                     </button>
                   </div>
                 </>
@@ -502,13 +676,13 @@ export default function DashboardPage() {
                 <div className="flex flex-col items-center gap-3 py-6 text-center">
                   <span className="material-symbols-outlined text-5xl text-white/30">badge</span>
                   <p className="max-w-xs text-sm text-white/70">
-                    No visa application tracked yet. Set up your destination to start tracking.
+                    {t('noVisaTracked')}
                   </p>
                   <button
                     onClick={() => setVisaStatus({ country: visaCountry, stage: 'Not Started', updatedAt: new Date().toISOString() })}
                     className="rounded-xl bg-accent px-6 py-2.5 text-xs font-bold text-primary shadow-lg transition-all hover:shadow-xl active:scale-95"
                   >
-                    Track {visaCountry} visa
+                    {t('trackVisa', { country: visaCountry })}
                   </button>
                 </div>
               )}
@@ -516,7 +690,7 @@ export default function DashboardPage() {
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
               <p className="flex items-start gap-2 text-xs leading-relaxed text-on-surface-variant">
                 <span className="material-symbols-outlined text-[16px] text-primary">info</span>
-                Need help? Read the <Link href="/visa" className="font-semibold text-primary underline">country visa guides</Link> for requirements, documents and embassy contacts.
+                {t('visaHelpBefore')} <Link href="/visa" className="font-semibold text-primary underline">{t('visaHelpLink')}</Link> {t('visaHelpAfter')}
               </p>
             </div>
           </>
@@ -525,13 +699,13 @@ export default function DashboardPage() {
         {/* ============ DOCUMENTS ============ */}
         {activeTab === 'documents' && (
           <>
-            <SectionTitle icon="folder_shared" title="Documents" href="/apply" hrefLabel="Upload" />
+            <SectionTitle icon="folder_shared" title={t('documentsTitle')} href="/apply" hrefLabel={t('upload')} />
             {state.documents.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-container-low px-6 py-14 text-center">
                 <span className="material-symbols-outlined text-5xl text-on-surface-variant/30">folder_open</span>
-                <p className="text-sm font-medium text-on-surface-variant">Your document vault is empty.</p>
+                <p className="text-sm font-medium text-on-surface-variant">{t('vaultEmpty')}</p>
                 <Link href="/apply" className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary transition-all hover:shadow-lg">
-                  Upload documents
+                  {t('uploadDocuments')}
                 </Link>
               </div>
             ) : (
@@ -543,19 +717,26 @@ export default function DashboardPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-on-surface">{doc.name}</p>
-                      <p className="text-xs text-on-surface-variant">{formatSize(doc.size)} · uploaded {formatDate(doc.uploadedAt)}</p>
+                      <p className="text-xs text-on-surface-variant">{formatSize(doc.size)} · {t('uploadedOn', { date: formatDate(doc.uploadedAt) })}</p>
                     </div>
-                    <span className="flex items-center gap-1 rounded-full bg-secondary-container px-2.5 py-1 text-[10px] font-semibold text-on-secondary-fixed">
-                      <span className="material-symbols-outlined text-[12px]">check</span>
-                      Shared
-                    </span>
+                    {isShared(doc.id) ? (
+                      <span className="flex items-center gap-1 rounded-full bg-secondary-container px-2.5 py-1 text-[10px] font-semibold text-on-secondary-fixed">
+                        <span className="material-symbols-outlined text-[12px]">check</span>
+                        {t('shared')}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 rounded-full bg-surface-variant px-2.5 py-1 text-[10px] font-semibold text-on-surface-variant">
+                        <span className="material-symbols-outlined text-[12px]">lock</span>
+                        {t('stored')}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
             )}
             <div className="rounded-2xl border border-dashed border-outline-variant bg-surface/40 p-4 text-center">
               <p className="text-xs text-on-surface-variant">
-                Documents are shared automatically with every application you submit.
+                {t('sharedNote')}
               </p>
             </div>
           </>
@@ -564,24 +745,35 @@ export default function DashboardPage() {
         {/* ============ MESSAGES ============ */}
         {activeTab === 'messages' && (
           <>
-            <SectionTitle icon="forum" title="Messages" href="/messages" hrefLabel="All" />
+            <SectionTitle icon="forum" title={t('messagesTitle')} href="/messages" hrefLabel={t('allLabel')} />
             <div className="flex flex-col gap-3">
-              {conversations.slice(0, 4).map((c) => (
-                <Link key={c.id} href={`/messages/${c.id}`} className="card-hover flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent/30 to-accent/10 text-sm font-bold text-primary">
-                    {c.fromInitials}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className={`truncate text-sm font-semibold ${c.unread ? 'text-primary' : 'text-on-surface'}`}>{c.from}</h4>
-                      <span className="shrink-0 text-[10px] text-on-surface-variant/70">{c.timestamp}</span>
+              {conversations.slice(0, 4).map((c) => {
+                const from = c.universityName || c.subject
+                const unread = c.unreadByStudent > 0
+                return (
+                  <Link key={c.id} href={`/messages/${c.id}`} className="card-hover flex items-start gap-3 rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent/30 to-accent/10 text-sm font-bold text-primary">
+                      {conversationInitials(from)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className={`truncate text-sm font-semibold ${unread ? 'text-primary' : 'text-on-surface'}`}>{from}</h4>
+                        <span className="shrink-0 text-[10px] text-on-surface-variant/70">{c.lastMessageAt ? new Date(c.lastMessageAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span>
+                      </div>
+                      <span className="inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-primary">{c.subject}</span>
+                      <p className={`mt-1 truncate text-xs ${unread ? 'font-medium text-on-surface' : 'text-on-surface-variant/70'}`}>{c.lastMessagePreview || t('noMessagesYet')}</p>
                     </div>
-                    <span className="inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-primary">{c.category}</span>
-                    <p className={`mt-1 truncate text-xs ${c.unread ? 'font-medium text-on-surface' : 'text-on-surface-variant/70'}`}>{c.preview}</p>
-                  </div>
-                  {c.unread && <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-accent shadow-lg shadow-accent/40" />}
-                </Link>
-              ))}
+                    {unread && <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-accent shadow-lg shadow-accent/40" />}
+                  </Link>
+                )
+              })}
+              {conversations.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-outline-variant bg-surface/40 px-6 py-8 text-center">
+                  <p className="text-sm text-on-surface-variant">
+                    <Link href="/chat" className="font-semibold text-primary">{t('startConversation')}</Link>
+                  </p>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -590,17 +782,24 @@ export default function DashboardPage() {
         {activeTab === 'notifications' && (
           <>
             <div className="flex items-center justify-between">
-              <SectionTitle icon="notifications" title="Notifications" />
+              <SectionTitle icon="notifications" title={t('notificationsTitle')} />
               <button
-                onClick={() => setMarkAllRead(true)}
-                className="text-xs font-semibold text-primary transition-colors hover:text-primary-container"
+                onClick={markAllAlertsRead}
+                disabled={unreadNotifs === 0}
+                className="text-xs font-semibold text-primary transition-colors hover:text-primary-container disabled:opacity-40"
               >
-                Mark all read
+                {t('markAllRead')}
               </button>
             </div>
             <div className="flex flex-col gap-2">
-              {notifications.map((n) => {
-                const read = markAllRead || n.read
+              {allAlerts.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-outline-variant bg-surface/40 px-6 py-10 text-center">
+                  <span className="material-symbols-outlined text-4xl text-on-surface-variant/30">notifications_off</span>
+                  <p className="mt-2 text-sm text-on-surface-variant">{t('noAlerts')}</p>
+                </div>
+              )}
+              {allAlerts.map((n) => {
+                const read = n.read
                 return (
                   <div key={n.id} className={`flex items-start gap-3 rounded-2xl border p-4 ${read ? 'border-outline-variant/20 bg-surface/70' : 'border-primary/25 bg-surface-container-low'}`}>
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${read ? 'bg-surface-variant text-on-surface-variant' : 'bg-primary/10 text-primary'}`}>
@@ -624,7 +823,7 @@ export default function DashboardPage() {
         {/* ============ CALENDAR ============ */}
         {activeTab === 'calendar' && (
           <>
-            <SectionTitle icon="calendar_month" title="Upcoming Events" href="/events" hrefLabel="All events" />
+            <SectionTitle icon="calendar_month" title={t('upcomingEvents')} href="/events" hrefLabel={t('allEvents')} />
             <div className="flex flex-col gap-3">
               {events.slice(0, 5).map((e) => {
                 const [month, dayYear] = e.date.split(' ')
@@ -651,7 +850,7 @@ export default function DashboardPage() {
             <div className="rounded-2xl border border-outline-variant/20 bg-surface/70 p-4">
               <p className="flex items-start gap-2 text-xs leading-relaxed text-on-surface-variant">
                 <span className="material-symbols-outlined text-[16px] text-primary">event</span>
-                Deadlines and key dates: check the <Link href="/admissions" className="font-semibold text-primary underline">Admissions guide</Link> for application windows.
+                {t('deadlinesBefore')} <Link href="/admissions" className="font-semibold text-primary underline">{t('deadlinesLink')}</Link> {t('deadlinesAfter')}
               </p>
             </div>
           </>
@@ -661,8 +860,8 @@ export default function DashboardPage() {
       {/* FAB */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
-        aria-label="Scroll to top"
+        className="fixed bottom-24 right-6 z-40 md:hidden flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#006d37] to-[#00945a] text-white shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl active:scale-90"
+        aria-label={t('fabLabel')}
       >
         <span className="material-symbols-outlined text-[24px]">keyboard_arrow_up</span>
       </button>
@@ -681,6 +880,7 @@ function SectionTitle({
   href?: string
   hrefLabel?: string
 }) {
+  const t = useTranslations('Dashboard')
   return (
     <div className="flex items-center justify-between">
       <h2 className="flex items-center gap-2 text-lg font-bold text-primary">
@@ -689,7 +889,7 @@ function SectionTitle({
       </h2>
       {href && (
         <Link href={href} className="text-xs font-semibold text-primary transition-colors hover:text-primary-container">
-          {hrefLabel ?? 'View all'}
+          {hrefLabel ?? t('viewAll')}
         </Link>
       )}
     </div>

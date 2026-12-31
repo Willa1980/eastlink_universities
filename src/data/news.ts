@@ -52,7 +52,7 @@ export const news: NewsArticle[] = [
     category: 'Education',
     date: 'Aug 6, 2026',
     author: 'Amara Ochieng',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=80&w=1200',
     featured: true,
     content: [
@@ -60,7 +60,7 @@ export const news: NewsArticle[] = [
       'Latest figures from regional industry bodies show tech vacancies grew by more than 40 percent year-on-year, yet universities currently produce a fraction of the graduates needed. In response, institutions such as Strathmore University, the University of Dar es Salaam and Makerere have introduced new degree tracks in AI, cybersecurity and data science.',
       '"The days of a static three-year syllabus are over," says a senior academic who helped redesign one university\'s computer science curriculum. "Employers now expect students to graduate with portfolios, internships and real project experience, not just grades."',
       'The shift is also being felt at the qualification level. Several universities have partnered with industry to offer stackable certificates and micro-credentials, allowing students to build skills in demand before completing their full degree.',
-      'For students, the message is clear: skills are the new currency. Prospective applicants can compare the latest programmes across the region using the EastLink platform, where curriculum focus areas and employment outcomes are listed for every university.',
+      'For students, the message is clear: skills are the new currency. Prospective applicants can compare the latest programmes across the region using the East African Universities platform, where curriculum focus areas and employment outcomes are listed for every university.',
     ],
   },
   {
@@ -71,7 +71,7 @@ export const news: NewsArticle[] = [
     category: 'Education',
     date: 'Aug 3, 2026',
     author: 'Daniel Rutayisire',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Students studying anywhere in East Africa may soon be able to transfer their academic credits to another regional university without starting over. A harmonised credit transfer framework has been agreed by the education commissions of Kenya, Tanzania, Uganda, Rwanda and Burundi.',
@@ -89,7 +89,7 @@ export const news: NewsArticle[] = [
     category: 'Education',
     date: 'Jul 28, 2026',
     author: 'Nia Kiprop',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=1200',
     content: [
       'After years of experimentation, blended learning is moving from emergency response to standard practice. Universities across East Africa are codifying hybrid teaching — a mix of recorded lectures, live online tutorials and in-person practical sessions — into formal academic policy.',
@@ -107,7 +107,7 @@ export const news: NewsArticle[] = [
     category: 'Scholarships',
     date: 'Aug 5, 2026',
     author: 'Amara Ochieng',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&q=80&w=1200',
     content: [
       'The Mastercard Foundation has announced a new cohort of fully-funded scholarships at Makerere University for the 2027 academic year, targeting academically talented young people who face significant financial barriers to higher education.',
@@ -125,8 +125,8 @@ export const news: NewsArticle[] = [
     category: 'Scholarships',
     date: 'Jul 30, 2026',
     author: 'Daniel Rutayisire',
-    source: 'EastLink Editorial',
-    image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=1200',
+    source: 'East African Universities Editorial',
+    image: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80&w=1200',
     content: [
       'The African Union has unveiled a continental study fund that will co-finance undergraduate and postgraduate degrees in critical fields, from agriculture and energy to health and digital technology, beginning with the 2027 intake.',
       'The fund is designed to expand access where existing national schemes fall short. It will cover a portion of tuition for selected students, with the balance shared by the host university and, where available, national governments.',
@@ -143,7 +143,7 @@ export const news: NewsArticle[] = [
     category: 'Scholarships',
     date: 'Jul 25, 2026',
     author: 'Nia Kiprop',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?auto=format&fit=crop&q=80&w=1200',
     content: [
       'The University of Rwanda has extended the application deadline for its government-backed tuition bursary scheme, giving students an additional month to apply.',
@@ -161,7 +161,7 @@ export const news: NewsArticle[] = [
     category: 'Immigration',
     date: 'Aug 4, 2026',
     author: 'Sefu Mkenda',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Kenya has announced streamlined study visa procedures for East African Community nationals, a move expected to accelerate the flow of regional students into Kenyan universities.',
@@ -179,7 +179,7 @@ export const news: NewsArticle[] = [
     category: 'Immigration',
     date: 'Jul 31, 2026',
     author: 'Sefu Mkenda',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Tanzania has launched a fully online study permit portal, removing the need for international students to visit offices in person for most steps of the application process.',
@@ -197,7 +197,7 @@ export const news: NewsArticle[] = [
     category: 'Immigration',
     date: 'Jul 22, 2026',
     author: 'Sefu Mkenda',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Uganda has extended its post-study work window for international graduates, allowing students who complete accredited programmes to remain in the country and work for an extended period.',
@@ -215,7 +215,7 @@ export const news: NewsArticle[] = [
     category: 'University',
     date: 'Aug 2, 2026',
     author: 'Amara Ochieng',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Strathmore University has officially opened a new Innovation and AI Research Centre, consolidating its artificial intelligence research, student start-ups and industry partnerships under one roof.',
@@ -233,14 +233,14 @@ export const news: NewsArticle[] = [
     category: 'University',
     date: 'Jul 29, 2026',
     author: 'Nia Kiprop',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=1200',
     content: [
       'The University of Dar es Salaam has published the official dates for its 2026/27 academic year, giving applicants a clear timeline for applications, entrance examinations and registration.',
       'Applications open in September, with priority consideration for early submissions. Entrance examinations for competitive programmes will be held in November, and first-year orientation is scheduled for February.',
       'The university encourages applicants to check specific deadlines by faculty, as science, engineering and business programmes follow different calendars.',
       'Officials also confirmed that online application and document submission systems will be available throughout the window, with on-campus support offered during peak periods.',
-      'Applicants can set deadline reminders and track requirements for UDSM and other institutions on their EastLink account.',
+      'Applicants can set deadline reminders and track requirements for UDSM and other institutions on their East African Universities account.',
     ],
   },
   {
@@ -251,7 +251,7 @@ export const news: NewsArticle[] = [
     category: 'University',
     date: 'Jul 20, 2026',
     author: 'Daniel Rutayisire',
-    source: 'EastLink Editorial',
+    source: 'East African Universities Editorial',
     image: 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&q=80&w=1200',
     content: [
       'Makerere University has opened admissions for its Institute for Cyber Security, offering diploma, undergraduate and professional programmes in cyber security, digital forensics and information assurance.',

@@ -1,11 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { aiQuickPrompts, aiRules, aiWelcome, makeMessageId, nowTime, pickAiFallback } from '@/data/chat'
 import type { AiMessage } from '@/data/chat'
+import { useDataTr } from './DataI18nProvider'
 
 export default function AiChat() {
-  const [messages, setMessages] = useState<AiMessage[]>([aiWelcome])
+  const t = useTranslations('Ui.ai')
+  const td = useDataTr()
+  const [messages, setMessages] = useState<AiMessage[]>(() => [{ ...aiWelcome, text: td(aiWelcome.text) }])
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -16,8 +20,8 @@ export default function AiChat() {
 
   const answer = (text: string): string => {
     const hit = aiRules.find((r) => r.match.test(text))
-    if (hit) return hit.reply
-    return pickAiFallback()
+    if (hit) return td(hit.reply)
+    return td(pickAiFallback())
   }
 
   const push = (text: string) => {
@@ -63,7 +67,7 @@ export default function AiChat() {
                 <p className="font-body-md text-body-md leading-relaxed">{msg.text}</p>
               </div>
               <span className={`mt-1 block text-[10px] font-label-caps text-on-surface-variant/50 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                {msg.timestamp === 'now' ? 'just now' : msg.timestamp}
+                {msg.timestamp === 'now' ? t('justNow') : msg.timestamp}
               </span>
             </div>
           </div>
@@ -92,7 +96,7 @@ export default function AiChat() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant/30 bg-surface/90 px-3.5 py-2 text-xs font-medium text-on-surface-variant shadow-sm transition-all duration-300 hover:border-primary/40 hover:text-primary active:scale-95"
               >
                 <span className="material-symbols-outlined text-[14px] text-accent">bolt</span>
-                {p.label}
+                {td(p.label)}
               </button>
             ))}
           </div>
@@ -103,7 +107,7 @@ export default function AiChat() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask the EastLink assistant anything..."
+              placeholder={t('placeholder')}
               className="flex-1 bg-transparent font-body-md text-body-md outline-none"
             />
             <button

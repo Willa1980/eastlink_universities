@@ -1,8 +1,10 @@
 import 'server-only'
 
 import { createListRepository } from './fileStore'
-import { hashPassword } from './auth'
+import { hashPassword, verifyPassword } from './auth'
 import type { AuthUser, Role } from './auth'
+
+export { verifyPassword }
 
 export interface StoredUser {
   id: string
@@ -11,12 +13,13 @@ export interface StoredUser {
   role: Role
   passwordHash: string
   createdAt: string
+  universityId?: string
 }
 
 const users = createListRepository<StoredUser>('users.json')
 
 function toAuthUser(u: StoredUser): AuthUser {
-  return { id: u.id, name: u.name, email: u.email, role: u.role }
+  return { id: u.id, name: u.name, email: u.email, role: u.role, universityId: u.universityId }
 }
 
 function makeId() {
@@ -34,11 +37,21 @@ export async function findUserById(id: string): Promise<AuthUser | null> {
   return user ? toAuthUser(user) : null
 }
 
+export async function getStoredUserById(id: string): Promise<StoredUser | undefined> {
+  return users.get(id)
+}
+
+export async function setUserPassword(id: string, password: string): Promise<boolean> {
+  const passwordHash = await hashPassword(password)
+  return users.update(id, { passwordHash })
+}
+
 export async function createUser(input: {
   name: string
   email: string
   password: string
   role?: Role
+  universityId?: string
 }): Promise<AuthUser> {
   const email = input.email.trim().toLowerCase()
   const user: StoredUser = {
@@ -48,6 +61,7 @@ export async function createUser(input: {
     role: input.role ?? 'student',
     passwordHash: await hashPassword(input.password),
     createdAt: new Date().toISOString(),
+    universityId: input.universityId,
   }
   await users.add(user)
   return toAuthUser(user)
@@ -60,14 +74,43 @@ export async function listUsers(): Promise<AuthUser[]> {
     .map(toAuthUser)
 }
 
+export async function setUserRole(id: string, role: Role, universityId?: string): Promise<boolean> {
+  return users.update(id, { role, universityId })
+}
+
+export async function deleteUser(id: string): Promise<boolean> {
+  return users.remove(id)
+}
+
+export async function findOrCreateSocialUser(input: {
+  name: string
+  email: string
+}): Promise<AuthUser> {
+  const email = input.email.trim().toLowerCase()
+  const existing = await findUserByEmail(email)
+  if (existing) return toAuthUser(existing)
+
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@eastafricanuniversities.education').toLowerCase()
+  const user: StoredUser = {
+    id: makeId(),
+    name: input.name.trim() || email.split('@')[0],
+    email,
+    role: email === adminEmail ? 'admin' : 'student',
+    passwordHash: '',
+    createdAt: new Date().toISOString(),
+  }
+  await users.add(user)
+  return toAuthUser(user)
+}
+
 export async function ensureAdmin(): Promise<void> {
   const rows = await users.list()
   if (rows.some((u) => u.role === 'admin')) return
-  const email = (process.env.ADMIN_EMAIL || 'admin@eastlink.africa').toLowerCase()
-  const password = process.env.ADMIN_PASSWORD || 'Eastlink@123'
+  const email = (process.env.ADMIN_EMAIL || 'admin@eastafricanuniversities.education').toLowerCase()
+  const password = process.env.ADMIN_PASSWORD || 'EAU@Admin2026'
   const admin: StoredUser = {
     id: makeId(),
-    name: 'EastLink Admin',
+    name: 'East African Universities Admin',
     email,
     role: 'admin',
     passwordHash: await hashPassword(password),

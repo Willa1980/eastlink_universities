@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/dashboard', '/messages'],
       },
     ],
-    sitemap: 'https://eastlink.education/sitemap.xml',
+    sitemap: 'https://eastafricanuniversities.education/sitemap.xml',
   }
 }
